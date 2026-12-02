@@ -940,6 +940,22 @@ async function main() {
       Object.fromEntries(nodes.map((node) => [node.id.slice('line-coverage-'.length), node.textContent])))
     assert.deepEqual(lineCounts, Object.fromEntries(Object.entries(expectedCoverage.byLine).map(([id, coverage]) =>
       [id, `${coverage.complete}/${coverage.total}`])))
+    await page.locator('#hide-all').click()
+    await page.getByRole('checkbox', { name: '경강선', exact: true }).check()
+    await page.locator('#nearby-course').check()
+    assert.equal(await page.locator('#settings-pool').innerText(),
+      `뽑기 후보 ${expectedCoverage.byLine['경강선'].nearby}개 역 · 경강선 선택`)
+    await page.locator('#hide-all').click()
+    await page.getByRole('checkbox', { name: '인천공항 자기부상철도', exact: true }).check()
+    assert.match(await page.locator('#settings-pool').innerText(),
+      /^인천공항 자기부상철도 · 조건에 맞는 역이 없어요\. 장소 후보 조건을 끄거나 다른 노선을 켜보세요\./)
+    await page.keyboard.press('Escape')
+    assert.ok(await page.locator('#nearby-course').isChecked())
+    assert.ok(await page.locator('#draw').isDisabled())
+    await page.locator('#clear-place-condition').click()
+    assert.ok(await page.getByRole('checkbox', { name: '인천공항 자기부상철도', exact: true }).isChecked())
+    await openDrawSettings(page)
+    await page.locator('#show-all').click()
     const allPool = await page.locator('#draw-pool').innerText()
     assert.equal(await page.locator('#draw').getAttribute('aria-describedby'), 'draw-pool')
     assert.equal(Number(allPool.match(/^\d+/)[0]), allStations)
