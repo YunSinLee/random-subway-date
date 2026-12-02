@@ -607,8 +607,10 @@ footer { padding: 15px 0 23px; }
 .course-scale-label { paint-order: stroke; stroke: #fffefa; stroke-width: 2px; }
 .course-page #course-map-legend button { min-height: 44px; text-align: left; }
 @media (min-width: 900px) {
-  .course-page { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .course-page { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); column-gap: 32px; }
   .course-page > * { grid-column: 1 / -1; min-width: 0; }
+  .course-page .station-summary { grid-column: 1; grid-row: 2; }
+  .course-page #course-overview { grid-column: 2; grid-row: 2; max-width: none; }
   .course-page .course-overview-row { padding-block: 10px; }
   .course-page .course-map-surface { max-width: 850px; }
 }
@@ -684,7 +686,7 @@ footer { padding: 15px 0 23px; }
 .course-page .course-stop-omitted .course-card-art { display: none; }
 .course-page .course-stop [aria-live] > strong {
   display: block; color: #242722; font-size: clamp(21px, 2.25vw, 30px);
-  font-weight: 800; letter-spacing: -.045em; line-height: 1.18;
+  font-weight: 800; letter-spacing: -.045em; line-height: 1.18; text-wrap: balance;
 }
 .course-page .course-stop [aria-live] > strong + p { margin-top: 8px; line-height: 1.55; }
 .course-page .course-actions { padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--card-accent), transparent 78%); }
