@@ -2004,7 +2004,7 @@ function renderCourseMap(station) {
     const info = document.createElement('span')
     info.className = 'course-overview-distance'
     info.textContent = place?.access === 'transit' ? '대중교통 이동'
-      : Number.isFinite(place?.meters) ? straightDistance(place.meters) : ''
+      : Number.isFinite(place?.meters) ? straightDistance(place.meters) : place ? '거리 미확인' : ''
     row.append(label, destination, info)
     const picker = byId('course').querySelector(`[data-category="${key}"] .candidate-picker`)
     if (picker && place) {

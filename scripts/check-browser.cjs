@@ -576,6 +576,7 @@ async function checkUnavailableSummary(browser) {
     const filtered = overview.getByRole('button', { name: '놀거리 거리 조건 밖 · 확인', exact: true })
     assert.ok(await filtered.isVisible())
     assert.ok(await overview.getByRole('button', { name: '카페 등록 후보 없음 · 확인', exact: true }).isVisible())
+    assert.equal(await overview.locator('.course-overview-row').filter({ has: filtered }).locator('.course-overview-distance').textContent(), '')
     assert.match(await page.locator('#course-pending').innerText(), /후보 없는 항목 2개/)
     assert.equal(await page.locator('#course-visit-count').innerText(), '방문 계획 1곳')
     await filtered.click()
@@ -586,6 +587,11 @@ async function checkUnavailableSummary(browser) {
     assert.match(await page.locator('#course-pending').innerText(), /후보 없는 항목 1개/)
     await page.getByRole('button', { name: '카페 빼기', exact: true }).click()
     assert.ok(await page.locator('#course-pending').isHidden())
+    await context.unroute('**/data/places.js')
+    await page.goto(new URL('?station=9046&view=course&radius=500', home).href)
+    const unmeasured = overview.locator('.course-overview-row').filter({ hasText: '추읍산 원덕역 등산코스' })
+    assert.equal(await unmeasured.locator('.course-overview-distance').textContent(), '거리 미확인')
+    assert.equal(await overview.getByText('대중교통 이동', { exact: true }).count(), 2)
     console.log('Passed: summary distinguishes distance-filtered and unregistered candidates, navigation and recovery preserve omission meaning')
   } finally { await context.close() }
 }
