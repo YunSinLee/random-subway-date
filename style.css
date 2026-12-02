@@ -698,6 +698,9 @@ footer { padding: 15px 0 23px; }
   border: 1px solid var(--card-accent); background-color: var(--card-accent);
 }
 .course-page .course-stop-omitted .course-card-art { display: none; }
+.course-page .course-stop:has(> .candidate-picker[open] button[aria-pressed="true"] .candidate-photo) > .course-card-art {
+  display: none;
+}
 .course-page .course-stop [aria-live] > strong {
   display: block; color: #242722; font-size: clamp(21px, 2.25vw, 30px);
   font-weight: 800; letter-spacing: -.045em; line-height: 1.18; text-wrap: balance;
