@@ -1865,7 +1865,7 @@ openPhotoCourse.addEventListener('click', () => {
   setCoursePage(true)
   courseMapDisclosure.open = false
   renderCourse(selected, stationMapQuery(selected), params)
-  focusSection(byId('station-name'), 'start')
+  focusSection(byId('station-name'))
 })
 byId('back-to-course-list').addEventListener('click', () => focusSection(byId('show-course-location')))
 byId('open-preview-line').addEventListener('click', () => {
