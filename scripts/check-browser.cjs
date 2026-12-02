@@ -188,11 +188,12 @@ async function checkSearchPhotoCourse(browser) {
     }
     await pending.getByRole('button', { name: '먹거리 미제출 입력 되돌리기', exact: true }).click()
     await page.goBack()
+    if (await pending.getAttribute('open') === null) await pending.locator('summary').click()
     assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).inputValue(), '')
     assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 주소', exact: true }).inputValue(), '')
-    await pending.locator('summary').click()
     await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).fill('QA 새로고침 전 미제출')
     await page.reload()
+    await pending.locator('summary').click()
     assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).inputValue(), '')
     assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 주소', exact: true }).inputValue(), '')
   } finally {
