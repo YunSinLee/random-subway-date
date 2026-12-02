@@ -965,7 +965,9 @@ async function main() {
     const filteredItinerary = await page.evaluate(() => navigator.clipboard.readText())
     assert.match(filteredItinerary, /\n후보 거리 직선 300m 이내\n/)
     assert.match(filteredItinerary,
-      /놀거리 · 네이버 지도에서 주변 검색\n코스 후보 없음 \(직선 300m 이내\)\nhttps:\/\/map\.naver\.com/)
+      /놀거리 · 네이버 지도에서 주변 검색\n코스 후보 없음 \(직선 300m 이내\)\n\n2\. 먹거리/)
+    const filteredSearchUrl = await page.locator('#course [data-category="activity"]').getByRole('link', { name: /놀거리 검색/ }).getAttribute('href')
+    assert.ok(filteredItinerary.includes('1. 놀거리 · 주변 검색\n' + filteredSearchUrl))
     await page.getByRole('button', { name: /코스 거리 조건 해제 · 놀거리 후보/ }).click()
     assert.equal(await activitySelection.innerText(), chosenActivity)
     assert.match(await page.locator('#station-stats').innerText(), /놀거리 2곳/)
