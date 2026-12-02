@@ -345,6 +345,7 @@ async function checkCandidateComparison(browser) {
     assert.equal(await compare.locator('li .candidate-source').count(), 0)
     assert.equal(await compare.locator('button .candidate-photo').count(), 3)
     await compare.locator('.candidate-photo').evaluateAll(images => Promise.all(images.map(image => image.decode())))
+    await compare.locator('[aria-pressed="true"] img[data-ready]').waitFor()
     const savedBeforeCompare = await page.evaluate(() => localStorage.getItem('subway-date:draft:1958'))
     assert.equal(await compare.locator('[aria-pressed="true"] img').getAttribute('src'), await food.locator('.course-card-art img').getAttribute('src'))
     assert.ok(await food.locator('.course-card-art').isHidden(), 'Comparison avoids repeating the selected thumbnail as a large photograph')
