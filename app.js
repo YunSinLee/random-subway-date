@@ -1235,6 +1235,12 @@ function renderCourse(station, queryPrefix, sharedCourse) {
       customEntry.open = pendingInput.open
     }
     customEntry.append(addLabel, form)
+    addLabel.addEventListener('click', (event) => {
+      if (customEntry.open) return
+      event.preventDefault()
+      customEntry.open = true
+      focusSection(placeName)
+    })
     customEntry.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape' || !customEntry.open || event.isComposing) return
       event.preventDefault()
@@ -1649,7 +1655,7 @@ function renderCourse(station, queryPrefix, sharedCourse) {
     const header = document.createElement('div')
     header.className = 'course-stop-header'
     header.append(number, title, toggle)
-    item.append(header, ...(candidatePicker ? [candidatePicker] : []), content, ...(placeMapActions ? [placeMapActions] : []), art, actions)
+    item.append(header, ...(candidatePicker ? [candidatePicker] : []), content, ...(placeMapActions ? [placeMapActions] : []), actions, art)
     return item
   }))
   for (const [selector, open] of returnDisclosures) {
