@@ -967,7 +967,7 @@ async function main() {
     assert.match(filteredItinerary,
       /놀거리 · 네이버 지도에서 주변 검색\n코스 후보 없음 \(직선 300m 이내\)\n\n2\. 먹거리/)
     const filteredSearchUrl = await page.locator('#course [data-category="activity"]').getByRole('link', { name: /놀거리 검색/ }).getAttribute('href')
-    assert.ok(filteredItinerary.includes('1. 놀거리 · 주변 검색\n' + filteredSearchUrl))
+    assert.ok(filteredItinerary.includes('1. 놀거리 · 주변 검색 ' + filteredSearchUrl))
     await page.getByRole('button', { name: /코스 거리 조건 해제 · 놀거리 후보/ }).click()
     assert.equal(await activitySelection.innerText(), chosenActivity)
     assert.match(await page.locator('#station-stats').innerText(), /놀거리 2곳/)
@@ -1035,7 +1035,7 @@ async function main() {
     assert.match(decodeURI(itinerary), /역 위치 https:\/\/map\.naver\.com\/p\/search\/안국역 3호선/)
     assert.match(itinerary, /정독도서관\n북촌 골목과 도서관 정원\n종로구 북촌로5길 48\n거리 미확인\n\n지도·방문 안내/)
     const libraryMapUrl = await page.getByRole('link', { name: '정독도서관 네이버 지도에서 보기', exact: true }).getAttribute('href')
-    assert.ok(itinerary.includes('2. 놀거리 · 지도\n' + libraryMapUrl))
+    assert.ok(itinerary.includes('2. 놀거리 · 지도 ' + libraryMapUrl))
     assert.ok(itinerary.indexOf('2. 놀거리 · 정독도서관') < itinerary.indexOf('https://'), 'Shared text presents the agreed places before encoded map URLs')
     assert.match(itinerary, /\n\n1\. 먹거리 ·[\s\S]+\n\n2\. 놀거리 ·/)
     assert.doesNotMatch(itinerary, /카페 ·/)

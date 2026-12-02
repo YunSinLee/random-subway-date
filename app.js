@@ -2906,7 +2906,8 @@ function courseText({ includeCourseLink = true } = {}) {
       const mapLabel = stop.mapSearch ? '출발점 지도' : '지도'
       const guide = stop.guideUrl ? [stop.name + ' 공식 방문 안내', stop.guideUrl] : []
       text.push([label, stop.description, stop.address, distance].filter(Boolean).join('\n'))
-      mapLinks.push([number + stop.category + ' · ' + mapLabel, stop.url, ...guide].join('\n'))
+      const mapReference = number + stop.category + ' · ' + mapLabel
+      mapLinks.push([mapReference + (stop.mapSearch ? '\n' : ' ') + stop.url, ...guide].join('\n'))
     } else {
       const [, category, query] = courseCategories.find(([categoryKey]) => categoryKey === key)
       const distanceNote = courseRadius.value && courseCandidates(selected, key).length
@@ -2916,10 +2917,10 @@ function courseText({ includeCourseLink = true } = {}) {
         number + category + ' · 네이버 지도에서 주변 검색',
         distanceNote,
       ].filter(Boolean).join('\n'))
-      mapLinks.push(number + category + ' · 주변 검색\n' + naverSearchUrl(queryPrefix + ' ' + query))
+      mapLinks.push(number + category + ' · 주변 검색 ' + naverSearchUrl(queryPrefix + ' ' + query))
     }
   }
-  text.push('지도·방문 안내\n' + mapLinks.join('\n\n'))
+  text.push('지도·방문 안내\n' + mapLinks.join('\n'))
   if (includeCourseLink) {
     const openCourseLabel = byId('share-local-note').hidden ? '코스 열기' : '코스 열기 (원래 기기에서만)'
     text.push(openCourseLabel + '\n' + sharedCourseUrl())
