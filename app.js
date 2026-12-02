@@ -14,6 +14,12 @@ courseVisitCount.id = 'course-visit-count'
 const courseCandidateStats = document.createElement('span')
 courseCandidateStats.id = 'course-candidate-stats'
 byId('station-stats').replaceChildren(courseVisitCount, courseCandidateStats)
+const openPhotoCourse = document.createElement('button')
+openPhotoCourse.id = 'open-photo-course'
+openPhotoCourse.type = 'button'
+openPhotoCourse.textContent = '사진·장소 비교하기'
+openPhotoCourse.hidden = true
+byId('show-course-location').before(openPhotoCourse)
 const appTitle = document.title
 const courseEditContext = byId('course-edit-context')
 let courseEditTarget = null
@@ -1849,6 +1855,18 @@ byId('open-course-directions').addEventListener('click', () => {
   focusSection(byId('course-walk-summary'))
 })
 byId('show-course-location').addEventListener('click', () => focusSection(byId('course-location-title'), 'start'))
+openPhotoCourse.addEventListener('click', () => {
+  if (!selected || byId('result').classList.contains('course-page')) return
+  const params = courseParams()
+  const url = new URL(viewingSharedCourse ? recoveryCourseUrl() : location.href)
+  if (!viewingSharedCourse) url.search = new URLSearchParams({ course: selected.id }).toString()
+  url.hash = ''
+  history.pushState(history.state, '', url)
+  setCoursePage(true)
+  courseMapDisclosure.open = false
+  renderCourse(selected, stationMapQuery(selected), params)
+  focusSection(byId('station-name'), 'start')
+})
 byId('back-to-course-list').addEventListener('click', () => focusSection(byId('show-course-location')))
 byId('open-preview-line').addEventListener('click', () => {
   const input = filterInputs.get(previewFor(selected)) ??
@@ -3139,6 +3157,7 @@ function setCoursePage(open) {
   if (!open) renderNaverCourseMap(null)
   byId('draw-page').hidden = open
   byId('result').classList.toggle('course-page', open)
+  openPhotoCourse.hidden = open
   byId('station-name').setAttribute('aria-level', open ? '1' : '2')
   byId('back-to-draw').parentElement.hidden = !open
   const editor = byId('course-settings')

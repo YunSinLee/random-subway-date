@@ -35,6 +35,47 @@ async function chooseNextCandidate(page, key, label) {
   await options.nth((selected + 1) % before.length).click()
 }
 
+async function checkSearchPhotoCourse(browser) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  try {
+    const page = await context.newPage()
+    await page.goto(home)
+    await page.getByRole('searchbox').fill('왕십리')
+    await page.getByRole('searchbox').press('Enter')
+    assert.equal(await page.locator('#result').getAttribute('class'), 'result', 'Searching still opens the map-oriented result')
+    await page.locator('#show-course-location').press('Enter')
+    assert.equal(await page.locator(':focus').getAttribute('id'), 'course-location-title')
+    await page.locator('#back-to-course-list').press('Enter')
+    const pending = page.locator('#course [data-category="food"] .custom-place')
+    await pending.locator('summary').click()
+    await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).fill('QA 둘이 고른 저녁')
+    const stored = await page.evaluate(() => localStorage.getItem('subway-date:draft:0208'))
+    const overview = await page.locator('#course-overview').innerText()
+    await page.locator('#open-photo-course').press('Enter')
+    assert.ok(await page.locator('#result').evaluate(n => n.classList.contains('course-page')))
+    assert.equal(await page.locator('#course-overview').innerText(), overview)
+    assert.equal(await page.locator(':focus').getAttribute('id'), 'station-name')
+    assert.ok(await page.locator('#open-photo-course').isHidden())
+    assert.ok(await page.locator('#course .course-card-art img').count() > 0)
+    assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).inputValue(), 'QA 둘이 고른 저녁')
+    assert.equal(await page.evaluate(() => localStorage.getItem('subway-date:draft:0208')), stored)
+    await page.goBack()
+    await page.getByRole('searchbox').press('Enter')
+    assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).inputValue(), 'QA 둘이 고른 저녁')
+    await page.goto(new URL('?station=0208&radius=500', home).href)
+    await pending.locator('summary').click()
+    await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).fill('QA 공유 미제출')
+    await page.locator('#open-photo-course').press('Enter')
+    assert.equal(new URL(page.url()).searchParams.get('view'), 'course')
+    assert.equal(new URL(page.url()).searchParams.get('station'), '0208')
+    assert.match(await page.locator('#course-context-text').innerText(), /공유/)
+    assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).inputValue(), 'QA 공유 미제출')
+    assert.equal(await page.evaluate(() => localStorage.getItem('subway-date:draft:0208')), stored)
+  } finally {
+    await context.close()
+  }
+}
+
 async function checkSharedNavigation(browser) {
   const context = await browser.newContext({ viewport: { width: 320, height: 760 }, hasTouch: true, isMobile: true })
   try {
@@ -2286,6 +2327,7 @@ async function main() {
     assert.ok(await singleDraw.locator('#draw-origin').isHidden())
     assert.deepEqual(errors, [])
     await checkSharedNavigation(browser)
+    await checkSearchPhotoCourse(browser)
     await checkUnsubmittedPlace(browser)
     await checkCandidateComparison(browser)
     await checkFilterScopes(browser)
