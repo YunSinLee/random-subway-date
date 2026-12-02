@@ -10,6 +10,48 @@ const expectedCoverage = JSON.parse(dataCheck)
 const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(home).hostname)
 const localDescription = loopback ? ' share-local-note' : ''
 
+async function checkRepeatedPlacePlan(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+  try {
+    const identity = JSON.stringify(['강다짐원유로스페셜티강남역지하 상가점', '서울특별시 강남구 강남대로 396'])
+    const url = new URL(home)
+    url.search = new URLSearchParams({ station: '0222', view: 'course', activity: 'omit', food: identity, cafe: identity })
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw new Error('QA manual copy') } } })
+    })
+    await page.goto(url.href)
+    assert.equal(await page.locator('#course-visit-count').innerText(), '방문 계획 2단계 · 같은 이름·주소 포함')
+    const duplicateSegment = page.locator('#course-walk-links li').nth(1)
+    assert.match(await duplicateSegment.innerText(), /^먹거리 → 카페 · 강다짐/)
+    const directions = new URL(await duplicateSegment.locator('a').getAttribute('href'))
+    assert.equal(directions.searchParams.get('sname'), directions.searchParams.get('dname'))
+    assert.equal(directions.searchParams.get('slat'), directions.searchParams.get('dlat'))
+    await page.locator('#share-course-primary').click()
+    const text = await page.locator('#manual-copy-value').inputValue()
+    assert.match(text, /방문 계획 2단계 · 같은 이름·주소 포함/)
+    assert.match(text, /1\. 먹거리 · 강다짐/)
+    assert.match(text, /2\. 카페 · 강다짐/)
+    await page.locator('#manual-copy-value').press('Escape')
+    assert.equal(await page.locator(':focus').getAttribute('id'), 'share-course-primary')
+    await page.locator('#course-context-action').click()
+    await page.locator('#save-shared-course').click()
+    const draft = await page.evaluate(() => localStorage.getItem('subway-date:draft:0222'))
+    const saved = new URLSearchParams(draft)
+    assert.equal(saved.get('food'), identity)
+    assert.equal(saved.get('cafe'), identity)
+    await page.locator('#open-saved-courses').click()
+    const item = page.locator('#saved-course-list [data-station-id="0222"]')
+    assert.match(await item.innerText(), /방문 계획 2단계 · 같은 이름·주소 포함/)
+    await item.click()
+    assert.equal(await page.locator('#course-visit-count').innerText(), '방문 계획 2단계 · 같은 이름·주소 포함')
+    await page.locator('#course-overview [data-change-category="cafe"]').click()
+    await page.locator('#course [data-category="cafe"] .candidate-picker li button').nth(1).click()
+    assert.equal(await page.locator('#course-visit-count').innerText(), '방문 계획 2곳')
+  } finally {
+    await page.close()
+  }
+}
+
 async function openDrawSettings(page) {
   if (await page.locator('#draw-settings').isVisible()) return
   await page.locator('#course-open-settings:visible, #open-settings:visible').click()
@@ -2349,6 +2391,7 @@ async function main() {
     await checkUnavailableSummary(browser)
     await checkDistancePreference(browser)
     await checkSingleFallbackChoice(browser)
+    await checkRepeatedPlacePlan(browser)
     console.log('Passed: draw animation, station and distance filters, touch map, course editing, reload, and sharing')
   } finally {
     await browser.close()

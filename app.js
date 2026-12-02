@@ -633,12 +633,22 @@ function editedCourseIds() {
   return []
 }
 
-function savedPlaceNames(params) {
+function savedPlaces(params) {
   const order = courseOrders.find((keys) => keys.join(',') === params.get('order')) ?? courseOrders[0]
   return order.map((key) => {
     const value = params.get(key)
-    return readCustomPlace(value)?.[0] ?? readPlaceIdentity(value, 160, 250)?.[0]
+    return readCustomPlace(value) ?? readPlaceIdentity(value, 160, 250)
   }).filter(Boolean)
+}
+
+function hasRepeatedPlaces(places) {
+  return new Set(places.map(placeKey)).size < places.length
+}
+
+function visitCountText(places, placeLabel = '방문 계획', stepLabel = placeLabel) {
+  return hasRepeatedPlaces(places)
+    ? `${stepLabel} ${places.length}단계 · 같은 이름·주소 포함`
+    : `${placeLabel} ${places.length}곳`
 }
 
 function renderSavedCourses() {
@@ -655,8 +665,9 @@ function renderSavedCourses() {
     button.type = 'button'
     button.dataset.stationId = id
     if (!viewingSharedCourse && station === selected) button.setAttribute('aria-current', 'true')
-    const selectedPlaces = savedPlaceNames(new URLSearchParams(draft.course))
-    button.textContent = `${stationMapQuery(station)} · 선택한 장소 ${selectedPlaces.length}곳`
+    const places = savedPlaces(new URLSearchParams(draft.course))
+    const selectedPlaces = places.map(([name]) => name)
+    button.textContent = `${stationMapQuery(station)} · ${visitCountText(places, '선택한 장소', '방문 계획')}`
     if (selectedPlaces.length) {
       const preview = document.createElement('span')
       preview.className = 'saved-course-preview'
@@ -1962,7 +1973,8 @@ function renderCourseMap(station) {
     card.querySelector('.course-card-step').textContent = index < 0 ? '' : String(index + 1)
   }
   const route = [[null, station], ...included.map((key) => [key, courseSelection.get(key)])]
-  courseVisitCount.textContent = `방문 계획 ${route.slice(1).filter(([, place]) => place).length}곳`
+  const selectedPlaces = route.slice(1).flatMap(([, place]) => place ? [[place.name, place.address]] : [])
+  courseVisitCount.textContent = visitCountText(selectedPlaces)
   const pendingStops = included.filter((key) => !courseSelection.has(key))
   const pending = byId('course-pending')
   pending.hidden = !pendingStops.length
@@ -2129,7 +2141,11 @@ function renderCourseMap(station) {
     const length = document.createElement('span')
     length.className = 'course-segment-distance'
     length.textContent = ` · ${straightDistance(segmentDistance)}`
-    item.append(directionsLink('walk', `${origin.name} → ${end.name} ↗`, end, origin), length)
+    const sameInformation = i > 1 && placeKey([start.name, start.address]) === placeKey([end.name, end.address])
+    const routeLabel = sameInformation
+      ? `${categoryLabels.get(route[i - 1][0])} → ${categoryLabels.get(route[i][0])} · ${end.name}`
+      : `${origin.name} → ${end.name}`
+    item.append(directionsLink('walk', `${routeLabel} ↗`, end, origin), length)
     walkLinks.push(item)
   }
 
@@ -2418,10 +2434,11 @@ function refreshDrawCourseNotice(counts = courseCategories.map(([key, label]) =>
     const savedSettings = distanceLabel ? `저장한 설정(후보 거리 ${distanceLabel})` : '이 기기에 저장한 설정'
     if (!nearbyOnly) coverage.textContent = `기본 후보 · ${coverage.textContent}`
     savedCourseNotice.textContent = `코스를 열면 ${savedSettings}이 적용돼요.`
-    const names = savedPlaceNames(params)
+    const places = savedPlaces(params)
+    const names = places.map(([name]) => name)
     const savedPreview = document.createElement('span')
     savedPreview.className = 'draw-saved-preview'
-    savedPreview.textContent = names.length ? `저장한 장소 ${names.length}곳 · ${names.join(' → ')}` : '저장한 장소 없음'
+    savedPreview.textContent = names.length ? `${visitCountText(places, '저장한 장소', '저장한 계획')} · ${names.join(' → ')}` : '저장한 장소 없음'
     savedCourseNotice.append(' ', savedPreview)
   }
   const preview = byId('draw-places')
@@ -2884,8 +2901,10 @@ function courseText({ includeCourseLink = true } = {}) {
   else if (courseSelection.size) header.push('직선 거리를 계산할 수 있는 구간이 없어요.')
   const activeStops = visitOrder().filter((key) => !omittedStops.has(key))
   const pendingStops = activeStops.length - courseSelection.size
-  if (pendingStops) header.push(`선택한 장소 ${courseSelection.size}곳 · 후보 없는 항목 ${pendingStops}개`)
   const selectedStops = [...courseSelection.values()]
+  const places = selectedStops.map((stop) => [stop.name, stop.address])
+  if (pendingStops) header.push(`${visitCountText(places, '선택한 장소', '선택한 방문')} · 후보 없는 항목 ${pendingStops}개`)
+  else if (hasRepeatedPlaces(places)) header.push(visitCountText(places))
   const transitStops = selectedStops.filter((stop) => stop.access === 'transit').length
   if (transitStops) header.push(`대중교통으로 이동할 장소 ${transitStops}곳`)
   const unmeasuredStops = selectedStops.filter((stop) => stop.access !== 'transit' && stop.meters === undefined).length
