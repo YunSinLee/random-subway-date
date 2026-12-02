@@ -576,7 +576,7 @@ async function checkUnavailableSummary(browser) {
     const filtered = overview.getByRole('button', { name: '놀거리 거리 조건 밖 · 확인', exact: true })
     assert.ok(await filtered.isVisible())
     assert.ok(await overview.getByRole('button', { name: '카페 등록 후보 없음 · 확인', exact: true }).isVisible())
-    assert.equal(await overview.locator('.course-overview-row').filter({ has: filtered }).locator('.course-overview-distance').textContent(), '')
+    assert.equal(await filtered.locator('..').locator('.course-overview-distance').textContent(), '')
     assert.match(await page.locator('#course-pending').innerText(), /후보 없는 항목 2개/)
     assert.equal(await page.locator('#course-visit-count').innerText(), '방문 계획 1곳')
     await filtered.click()
