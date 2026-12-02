@@ -16,7 +16,7 @@ async function checkSettingsKeyboardFocus(browser) {
     try {
       await page.goto(home)
       await page.locator('#open-settings:not([disabled])').waitFor()
-      for (let i = 0; i < 5 && await page.locator(':focus').getAttribute('id') !== 'open-settings'; i++) {
+      for (let i = 0; i < 5 && await page.evaluate(() => document.activeElement.id) !== 'open-settings'; i++) {
         await page.keyboard.press('Tab')
       }
       assert.equal(await page.locator(':focus').getAttribute('id'), 'open-settings')
@@ -24,7 +24,8 @@ async function checkSettingsKeyboardFocus(browser) {
       let finished = false
       for (let i = 0; i < 40; i++) {
         await page.keyboard.press('Tab')
-        const focus = await page.evaluate(() => {
+        const focus = await page.evaluate(async () => {
+          await new Promise(requestAnimationFrame)
           const node = document.activeElement
           const rect = node.getBoundingClientRect()
           const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
