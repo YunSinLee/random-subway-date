@@ -1791,7 +1791,11 @@ function shortestCourseOrder(station) {
     best = order
     shortest = total
   }
-  return best ? { order: best, savings: current - shortest } : null
+  return best ? { order: best, savings: current - shortest, currentDistance: current, proposedDistance: shortest } : null
+}
+
+function orderDistanceComparison(suggestion) {
+  return `직선 거리 합계 ${straightDistance(suggestion.currentDistance, '')} → ${straightDistance(suggestion.proposedDistance, '')}`
 }
 
 const undoShortestOrder = byId('undo-shortest-order')
@@ -1805,14 +1809,14 @@ byId('shortest-order').addEventListener('click', () => {
   courseOrder.dispatchEvent(new Event('change'))
   undoShortestOrder.value = previousOrder
   undoShortestOrder.hidden = false
-  byId('course-order-status').textContent = `추천 방문 순서를 적용했어요. ${courseOrder.selectedOptions[0].textContent}`
+  byId('course-order-status').textContent = `추천 방문 순서를 적용했어요. ${courseOrder.selectedOptions[0].textContent} · ${orderDistanceComparison(suggestion)}`
 })
 
 undoShortestOrder.addEventListener('click', () => {
   courseOrder.value = undoShortestOrder.value
   courseOrder.focus()
   courseOrder.dispatchEvent(new Event('change'))
-  byId('course-order-status').textContent = `이전 방문 순서로 돌아왔어요. ${courseOrder.selectedOptions[0].textContent}`
+  byId('course-order-status').textContent = `이전 방문 순서로 돌아왔어요. ${courseOrder.selectedOptions[0].textContent} · ${byId('course-distance').textContent}`
 })
 
 function focusSection(element, block = 'center') {
@@ -1974,6 +1978,10 @@ function renderCourseMap(station) {
     const orderLabel = suggestion.order.filter((key) => !omittedStops.has(key))
       .map((key) => categoryLabels.get(key)).join(' → ')
     shortestOrderButton.textContent = `${orderLabel} 순서 적용 · 직선 거리 ${straightDistance(suggestion.savings, '')} 단축`
+    const comparison = document.createElement('span')
+    comparison.className = 'course-order-comparison'
+    comparison.textContent = orderDistanceComparison(suggestion)
+    shortestOrderButton.append(comparison)
   }
   const locationButton = byId('show-course-location')
   locationButton.hidden = !showMap

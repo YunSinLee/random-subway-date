@@ -358,6 +358,9 @@ footer { padding: 15px 0 23px; }
 .course-order-field { display: grid; gap: 4px; flex: 1 1 13rem; min-width: 0; }
 .course-order-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex-basis: 100%; min-width: 0; }
 .course-order-actions button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.course-order-comparison { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.course-order-status { flex-basis: 100%; }
+.course-order-status:empty { display: none; }
 .course-order select {
   width: 100%; min-width: 0; max-width: 100%;
   padding: 7px 9px; color: inherit; font: inherit; border: 1px solid var(--border);
