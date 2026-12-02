@@ -1729,7 +1729,15 @@ byId('edit-course-summary').addEventListener('click', () => {
   focusSection(courseRadius)
 })
 byId('course-settings').addEventListener('toggle', () => {
-  byId('edit-course-summary').setAttribute('aria-expanded', String(byId('course-settings').open))
+  const editor = byId('course-settings')
+  byId('edit-course-summary').setAttribute('aria-expanded', String(editor.open))
+})
+byId('course-settings').querySelector('summary').addEventListener('click', (event) => {
+  const editor = byId('course-settings')
+  if (!editor.open || !byId('result').classList.contains('course-page')) return
+  event.preventDefault()
+  editor.open = false
+  focusSection(byId('edit-course-summary'))
 })
 
 courseRadius.addEventListener('change', () => {
@@ -3106,6 +3114,9 @@ function setCoursePage(open) {
   byId('result').classList.toggle('course-page', open)
   byId('station-name').setAttribute('aria-level', open ? '1' : '2')
   byId('back-to-draw').parentElement.hidden = !open
+  const editor = byId('course-settings')
+  byId(open ? 'course-overview' : 'manual-copy').after(editor)
+  editor.querySelector('summary').textContent = open ? '거리·순서 편집 닫기' : '이 코스 편집'
 }
 
 function returnToDraw() {

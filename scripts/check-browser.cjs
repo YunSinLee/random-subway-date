@@ -21,7 +21,7 @@ async function closeDrawSettings(page) {
 
 async function openCourseSettings(page) {
   const settings = page.locator('#course-settings')
-  if (await settings.getAttribute('open') === null) await settings.locator('summary').click()
+  if (await settings.getAttribute('open') === null) await page.locator('#edit-course-summary').click()
 }
 
 async function chooseNextCandidate(page, key, label) {
@@ -356,13 +356,19 @@ async function checkCourseSummaryEntry(browser) {
     assert.equal(await page.locator(':focus').getAttribute('id'), 'course-radius')
     assert.ok(await page.locator('#course-settings').getAttribute('open') !== null)
     assert.equal(await entry.getAttribute('aria-expanded'), 'true')
+    assert.ok(await page.locator('#course-overview button').evaluateAll(nodes => nodes.every(n => {
+      const rect = n.getBoundingClientRect()
+      return rect.top >= 0 && rect.bottom <= innerHeight
+    })), 'The three selected places remain visible while choosing radius and visit order')
     assert.deepEqual(await page.evaluate(() => ({ radius: document.querySelector('#course-radius').value,
       order: document.querySelector('#course-order').value, draft: localStorage.getItem('subway-date:draft:0208'),
       preferences: localStorage.getItem('subway-date:draw-preferences') })), before)
     await page.keyboard.press('Shift+Tab')
     assert.equal(await page.locator(':focus').getAttribute('id'), 'course-order')
-    await page.locator('#course-settings summary').click()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Space')
     await page.waitForFunction(() => document.querySelector('#edit-course-summary').getAttribute('aria-expanded') === 'false')
+    assert.ok(await entry.evaluate(n => n === document.activeElement), 'Closing the inline editor returns focus to its summary entry')
     await entry.click()
     await page.getByLabel('후보 거리', { exact: true }).selectOption('500')
     assert.match(await page.locator('#station-stats').innerText(), /직선 500m/)

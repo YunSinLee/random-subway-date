@@ -616,6 +616,7 @@ footer { padding: 15px 0 23px; }
 }
 
 .course-page #course-overview { flex-basis: 100%; margin-top: 0; }
+.course-page #course-settings:not([open]) { display: none; }
 @media (max-width: 680px) {
   .course-page .station-summary, .course-page .result-actions { flex-basis: 100%; }
 }
