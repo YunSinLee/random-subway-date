@@ -90,6 +90,9 @@ async function checkSharedNavigation(browser) {
     assert.ok((await page.locator('#saved-course-list [data-station-id="0208"]').boundingBox()).height >= 44)
     await page.locator('#saved-course-list [data-station-id="0208"]').press('Enter')
     assert.equal(await page.evaluate(() => localStorage.getItem('subway-date:draft:0208')), own)
+    assert.ok(await page.locator('#result').evaluate(n => n.classList.contains('course-page')), 'An explicit saved-plan opening uses the existing photo course view')
+    assert.equal(new URL(page.url()).searchParams.get('course'), '0208')
+    await page.locator('#open-saved-courses').press('Enter')
     await page.locator('#saved-course-list button').last().scrollIntoViewIfNeeded()
     await page.locator('#open-saved-courses').waitFor({ state: 'visible' })
     await page.locator('#open-saved-courses').focus()
@@ -99,6 +102,7 @@ async function checkSharedNavigation(browser) {
       const item = n.getBoundingClientRect(), list = n.closest('ul').getBoundingClientRect()
       return item.top >= list.top && item.bottom <= list.bottom
     }), 'Returning to a long saved list keeps the edited current plan visible')
+    await page.locator('#saved-course-list [data-station-id="0208"]').press('Enter')
     const editedIds = await page.evaluate(() => localStorage.getItem('subway-date:edited-courses'))
     await openCourseSettings(page)
     await page.evaluate(() => {
@@ -1715,6 +1719,7 @@ async function main() {
     assert.match(await savedButton.textContent(), /서울역/)
     await savedButton.click()
     assert.equal(await partialDraw.getByLabel('후보 거리').inputValue(), '800')
+    await partialDraw.locator('#open-saved-courses').click()
     await savedButton.evaluate((button) => {
       button.dataset.beforeRefresh = 'true'
       button.focus()
@@ -1723,6 +1728,8 @@ async function main() {
     await secondTab.getByLabel('후보 거리').selectOption('500')
     await partialDraw.locator('[data-before-refresh]').waitFor({ state: 'detached' })
     assert.ok(await savedButton.evaluate((button) => button === document.activeElement))
+    await partialDraw.getByRole('searchbox').fill('서울역')
+    await partialDraw.getByRole('searchbox').press('Enter')
     const updated = partialDraw.getByRole('button', { name: '최신 코스 열기' })
     await updated.waitFor()
     assert.equal(await partialDraw.getByLabel('후보 거리').inputValue(), '800')
@@ -2192,6 +2199,7 @@ async function main() {
     await namesakeDraw.locator('#share-station').click()
     const namesakeShare = new URL(await namesakeDraw.evaluate(() => navigator.clipboard.readText()))
     assert.equal(namesakeShare.searchParams.get('station'), '9040')
+    await namesakeDraw.locator('#open-saved-courses').click()
     await savedNamesakes.getByRole('button', { name: /양평역 5호선/ }).click()
     assert.equal(await namesakeDraw.getByLabel('후보 거리').inputValue(), '500')
     await namesakeDraw.goto(namesakeShare.href)

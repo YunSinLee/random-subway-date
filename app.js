@@ -658,6 +658,11 @@ function renderSavedCourses() {
       button.append(preview)
     }
     button.addEventListener('click', () => {
+      const url = new URL(location.href)
+      url.search = new URLSearchParams({ course: station.id }).toString()
+      url.hash = ''
+      history.pushState(null, '', url)
+      setCoursePage(true)
       selectStation(station, true)
     })
     item.append(button)
