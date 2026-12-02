@@ -293,7 +293,7 @@ async function checkSharedNavigation(browser) {
     assert.match(await page.locator('#course-context-text').innerText(), /공유 편집본/)
     for (const entryPoint of ['search', 'marker']) {
       const pending = page.locator('[data-category="food"] .custom-place')
-      await pending.locator('summary').click()
+      if (await pending.getAttribute('open') === null) await pending.locator('summary').click()
       await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).fill('QA 검색 복귀 미제출')
       await pending.getByRole('textbox', { name: '먹거리 장소 주소', exact: true }).fill('QA 미제출 주소')
       await page.locator('#show-station-on-map').click()
