@@ -111,7 +111,7 @@ footer { padding: 15px 0 23px; }
   main, footer { width: calc(100% - 28px); }
   .intro { align-items: start; flex-direction: column; padding: 20px 0 16px; }
   .primary { padding: 11px 14px; }
-  .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(360px, 56svh); height: auto; }
+  .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(360px, 56svh); min-height: 360px; height: auto; }
   .filter-actions { margin: 7px 0 3px; }
   .line-list { display: flex; gap: 9px; overflow: auto; }
   .line-option { flex: none; white-space: nowrap; }
@@ -140,7 +140,12 @@ footer { padding: 15px 0 23px; }
   }
   .recent-draws button { min-width: 44px; justify-content: center; }
   .ticket-header button { min-width: 44px; justify-content: center; }
-  #open-saved-courses, .saved-courses button { min-height: 44px; }
+  #open-saved-courses, .saved-courses button, .station-matches button { min-height: 44px; }
+  #draw, #draw-from-course {
+    min-height: 44px; max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+  }
+  .course-overview .course-overview-row > button { min-height: 44px; }
+  .intro .draw-pool .startup-reload { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
   .saved-courses > summary {
     min-height: 44px; max-width: 100%; padding-block: 12px; line-height: 1.5;
   }
@@ -315,6 +320,28 @@ footer { padding: 15px 0 23px; }
 }
 .candidate-picker button span { color: var(--muted); }
 .candidate-picker .candidate-source { font-size: 11px; }
+.candidate-picker .candidate-copy { display: contents; }
+.candidate-picker .candidate-copy > * { display: block; margin-top: 4px; }
+.candidate-picker .candidate-copy > :first-child { margin-top: 0; }
+.candidate-picker .candidate-copy strong { color: #242722; font-size: 14px; line-height: 1.4; }
+.candidate-picker .candidate-description { color: var(--green); font-weight: 650; }
+.candidate-picker button.candidate-with-photo { display: block; }
+.candidate-with-photo::after { content: ''; display: block; clear: both; }
+.candidate-picker button.candidate-with-photo[aria-pressed="true"]::before { display: block; margin-bottom: 4px; }
+.candidate-picker button[aria-pressed="true"]::before { grid-column: 1 / -1; }
+.candidate-photo { display: block; float: inline-start; width: 80px; height: 80px; margin-inline-end: 12px; border-radius: 6px; object-fit: cover; }
+.candidate-shared-source, .candidate-photo-sources { margin-top: 8px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.candidate-photo-sources { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.candidate-photo-sources a {
+  min-height: 0; border: 0; padding: 7px 0; border-radius: 0;
+  background: transparent; text-decoration: underline; text-underline-offset: 3px;
+}
+@media (pointer: coarse) {
+  .candidate-photo-sources a { min-height: 44px; align-content: center; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .candidate-picker li button:hover { border-color: var(--green); }
+}
 .draw-option { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
 .draw-option input { margin: 0; accent-color: var(--green); }
 #draw-coverage { color: var(--muted); font-size: 12px; margin-top: 5px; }
@@ -432,7 +459,7 @@ footer { padding: 15px 0 23px; }
   border-radius: 6px; font-size: 13px; background: #fffefa;
 }
 .course-tools[open] { flex-basis: 100%; }
-#storage-recovery > p { flex-basis: 100%; margin: 0; }
+#storage-recovery > p, #updated-course-replacement { flex-basis: 100%; margin: 0; }
 .shared-course-actions {
   flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center;
   gap: 6px 10px; color: var(--muted); font-size: 13px;
@@ -531,6 +558,18 @@ footer { padding: 15px 0 23px; }
 @media (max-width: 680px) {
   .map-hint { bottom: 106px; }
 }
+
+
+.map-region { position: relative; }
+.map-tools {
+  position: absolute; inset: auto 12px 4px; display: grid; gap: 6px; pointer-events: none;
+}
+.map-tools .map-hint { position: static; margin: 0; max-width: 100%; justify-self: start; }
+.map-tools .map-controls { position: static; max-width: 100%; justify-self: end; pointer-events: auto; }
+.map-tools .map-attribution {
+  position: static; max-width: 100%; justify-self: end; overflow-wrap: anywhere; pointer-events: auto;
+}
+.map-tools-flow { position: static; margin: 6px 12px 0; }
 
 .course-navigation {
   flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
