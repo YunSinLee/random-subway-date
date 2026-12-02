@@ -94,6 +94,7 @@ async function checkSharedNavigation(browser) {
     assert.equal(new URL(page.url()).searchParams.get('course'), '0208')
     await page.locator('#open-saved-courses').press('Enter')
     await page.locator('#saved-course-list button').last().scrollIntoViewIfNeeded()
+    await page.goBack()
     await page.locator('#open-saved-courses').waitFor({ state: 'visible' })
     await page.locator('#open-saved-courses').focus()
     await page.keyboard.press('Enter')
