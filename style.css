@@ -504,9 +504,10 @@ footer { padding: 15px 0 23px; }
 .course-settings .course-order { margin-top: 8px; }
 .candidate-picker summary { min-height: 40px; align-content: center; font-weight: 700; }
 .draw-places { width: 100%; list-style: none; padding: 0; margin: 4px 0; text-align: start; }
-.draw-places li { display: grid; grid-template-columns: 3rem 1fr auto; align-items: baseline; gap: 6px; padding: 4px 0; border-top: 1px solid var(--border); }
+.draw-places li { display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: baseline; column-gap: 6px; row-gap: 2px; padding: 8px 0; border-top: 1px solid var(--border); }
 .draw-places span, .draw-places small { font-size: 12px; color: var(--muted); }
 .draw-places strong { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.draw-place-detail { grid-column: 2; overflow-wrap: anywhere; }
 .map-controls { flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 24px); }
 @media (max-width: 420px) {
   .map-hint { bottom: 86px; }

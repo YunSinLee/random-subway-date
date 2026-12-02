@@ -2390,11 +2390,13 @@ function refreshDrawCourseNotice(counts = courseCategories.map(([key, label]) =>
       const name = document.createElement('strong')
       name.textContent = candidate[0]
       item.append(category, name)
-      if (candidate[8] === 'transit') {
-        const access = document.createElement('small')
-        access.textContent = candidate[2].includes('셔틀') ? '셔틀 이동' : '대중교통 이동'
-        item.append(access)
-      }
+      const detail = document.createElement('small')
+      detail.className = 'draw-place-detail'
+      const access = candidate[8] === 'transit'
+        ? candidate[2].includes('셔틀') ? '셔틀 이동' : '대중교통 이동'
+        : candidate[3] === undefined ? '거리 미확인' : '역에서 ' + straightDistance(candidate[3])
+      detail.textContent = [candidate[2], access].filter(Boolean).join(' · ')
+      item.append(detail)
       preview.append(item)
     }
   }
