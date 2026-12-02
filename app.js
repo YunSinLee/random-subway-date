@@ -1243,6 +1243,10 @@ function renderCourse(station, queryPrefix, sharedCourse) {
       focusSection(placeName)
     })
     customEntry.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && (event.isComposing || event.keyCode === 229)) {
+        event.preventDefault()
+        return
+      }
       if (event.key !== 'Escape' || !customEntry.open || event.isComposing) return
       event.preventDefault()
       event.stopPropagation()
