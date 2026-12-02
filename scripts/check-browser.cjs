@@ -2205,6 +2205,7 @@ async function main() {
     await namesakeDraw.goto(namesakeShare.href)
     assert.equal(await namesakeDraw.locator('#station-lines').innerText(), '경의·중앙선')
     assert.equal(await namesakeDraw.getByLabel('후보 거리').inputValue(), '800')
+    await namesakeDraw.locator('#show-station-on-map').click()
     const namesakeSearch = namesakeDraw.getByRole('searchbox')
     await namesakeSearch.fill('양평역 5')
     assert.match(await namesakeDraw.locator('#station-matches button').innerText(), /양평 · 5호선/)
