@@ -1627,9 +1627,9 @@ function renderCourse(station, queryPrefix, sharedCourse) {
   for (const [selector, open] of returnDisclosures) {
     byId('course').querySelector(`[data-category="${returnCategory}"] ${selector}`)?.toggleAttribute('open', open)
   }
-  const stats = byId('station-stats')
+  const stats = byId('course-candidate-stats')
   renderSharedCourseChanges()
-  const statsParts = [formatCandidateCounts(candidateCounts) || '장소 후보 없음']
+  const statsParts = [formatCandidateCounts(candidateCounts) || '없음']
   if (courseRadius.value) {
     statsParts.push(courseRadius.selectedOptions[0].textContent)
   }
@@ -1640,7 +1640,7 @@ function renderCourse(station, queryPrefix, sharedCourse) {
     ? `대중교통 이동 후보 ${transitCandidateCount}곳은 거리 조건과 관계없이 표시`
     : `대중교통 이동 후보 ${transitCandidateCount}곳 포함`)
   if (outsideRadiusCount) statsParts.push(`거리 조건 밖 후보 ${outsideRadiusCount}곳 제외`)
-  stats.textContent = statsParts.join(' · ')
+  stats.textContent = ' · 후보 ' + statsParts.join(' · ')
   const radiusExceptions = byId('course-radius-exceptions')
   const exceptions = []
   if (unmeasuredCount) exceptions.push('거리 미확인')
@@ -1925,6 +1925,7 @@ function renderCourseMap(station) {
     card.querySelector('.course-card-step').textContent = index < 0 ? '' : String(index + 1)
   }
   const route = [[null, station], ...included.map((key) => [key, courseSelection.get(key)])]
+  byId('course-visit-count').textContent = `방문 계획 ${route.slice(1).filter(([, place]) => place).length}곳`
   const pendingStops = included.filter((key) => !courseSelection.has(key))
   const pending = byId('course-pending')
   pending.hidden = !pendingStops.length
