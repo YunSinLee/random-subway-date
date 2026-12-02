@@ -3010,7 +3010,10 @@ async function copyResult(value, label, trigger) {
 }
 
 for (const id of ['open-settings', 'course-open-settings']) {
-  byId(id).addEventListener('click', () => drawSettings.showModal())
+  byId(id).addEventListener('click', (event) => {
+    event.currentTarget.focus({ preventScroll: true })
+    drawSettings.showModal()
+  })
 }
 
 byId('show-all').addEventListener('click', () => setAll(true))

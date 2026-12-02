@@ -46,6 +46,22 @@ async function checkSettingsKeyboardFocus(browser) {
       await page.close()
     }
   }
+  const pointerPage = await browser.newPage({ reducedMotion: 'reduce' })
+  try {
+    await pointerPage.goto(home)
+    const opener = pointerPage.locator('#open-settings:not([disabled])')
+    await opener.waitFor()
+    // Model an input modality that does not natively focus a clicked button.
+    await opener.evaluate(node => node.addEventListener('mousedown', event => event.preventDefault(), { once: true }))
+    await opener.click()
+    await pointerPage.keyboard.press('Escape')
+    await pointerPage.locator('#draw-settings').waitFor({ state: 'hidden' })
+    assert.equal(await pointerPage.evaluate(() => document.activeElement.id), 'open-settings')
+    await pointerPage.keyboard.press('Enter')
+    assert.ok(await pointerPage.locator('#draw-settings').evaluate(node => node.open))
+  } finally {
+    await pointerPage.close()
+  }
 }
 
 async function checkRepeatedPlacePlan(browser) {
