@@ -478,6 +478,16 @@ async function checkCandidateComparison(browser) {
     await page.keyboard.press('Escape')
     assert.ok(await entry.locator('summary').evaluate(n => n === document.activeElement))
     assert.equal(await entry.getAttribute('open'), null)
+    await page.setViewportSize({ width: 820, height: 900 })
+    const layout = await page.locator('#course > [data-category]').evaluateAll(nodes => nodes.map(n => ({
+      category: n.dataset.category, ...n.getBoundingClientRect().toJSON()
+    })))
+    assert.deepEqual(layout.map(n => n.category), ['activity', 'food', 'cafe'])
+    assert.ok(Math.abs(layout[0].top - layout[1].top) < 1 && layout[2].top >= layout[0].bottom,
+      'Intermediate course width gives the first two places reading room and keeps the third next in DOM order')
+    assert.ok(layout[1].width > 320, 'Intermediate comparison and direct entry retain a readable card width')
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 820)
+    assert.equal(await food.locator('div[aria-live] > strong').innerText(), '미소떡볶이')
     console.log('Passed: compare photo/no-photo candidates and return to the original with a stable entry and focus')
   } finally { await context.close() }
 }

@@ -682,6 +682,9 @@ footer { padding: 15px 0 23px; }
 .course-map-disclosure[open] #course-location-title { margin-top: 4px; }
 .course-card-art, .course-card-step { display: none; }
 .course-page .course { align-items: start; gap: clamp(12px, 2vw, 24px); }
+@media (min-width: 681px) and (max-width: 1023px) {
+  .course-page .course { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .course-page .course-stop {
   --card-accent: #285144; --card-paper: #eff4e9;
   gap: 12px; padding: 12px;
