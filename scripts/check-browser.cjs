@@ -10,6 +10,43 @@ const expectedCoverage = JSON.parse(dataCheck)
 const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(home).hostname)
 const localDescription = loopback ? ' share-local-note' : ''
 
+async function checkSettingsKeyboardFocus(browser) {
+  for (const [width, height] of [[320, 568], [667, 320]]) {
+    const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' })
+    try {
+      await page.goto(home)
+      await page.locator('#open-settings:not([disabled])').waitFor()
+      for (let i = 0; i < 5 && await page.locator(':focus').getAttribute('id') !== 'open-settings'; i++) {
+        await page.keyboard.press('Tab')
+      }
+      assert.equal(await page.locator(':focus').getAttribute('id'), 'open-settings')
+      await page.keyboard.press('Space')
+      let finished = false
+      for (let i = 0; i < 40; i++) {
+        await page.keyboard.press('Tab')
+        const focus = await page.evaluate(() => {
+          const node = document.activeElement
+          const rect = node.getBoundingClientRect()
+          const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+          return {
+            id: node.id,
+            inDialog: document.querySelector('#draw-settings').contains(node),
+            unobscured: hit === node || node.contains(hit) || Boolean(node.closest('label')?.contains(hit)),
+          }
+        })
+        assert.ok(focus.inDialog && focus.unobscured, 'The focused settings control stays above the scroll body and footer')
+        if (focus.id === 'finish-settings') { finished = true; break }
+      }
+      assert.ok(finished, 'Tab reaches the existing settings completion action')
+      await page.keyboard.press('Enter')
+      assert.ok(await page.locator('#draw-settings').isHidden())
+      assert.equal(await page.locator(':focus').getAttribute('id'), 'open-settings')
+    } finally {
+      await page.close()
+    }
+  }
+}
+
 async function checkRepeatedPlacePlan(browser) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
   try {
@@ -2394,6 +2431,7 @@ async function main() {
     await checkDistancePreference(browser)
     await checkSingleFallbackChoice(browser)
     await checkRepeatedPlacePlan(browser)
+    await checkSettingsKeyboardFocus(browser)
     console.log('Passed: draw animation, station and distance filters, touch map, course editing, reload, and sharing')
   } finally {
     await browser.close()

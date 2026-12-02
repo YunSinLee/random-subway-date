@@ -538,6 +538,11 @@ footer { padding: 15px 0 23px; }
   background: #fdfcf8;
 }
 .draw-settings::backdrop { background: #14231c88; }
+.draw-settings[open]:has(> .settings-body) { display: flex; flex-direction: column; overflow: hidden; }
+.draw-settings > .settings-body { min-height: 0; overflow-y: auto; }
+.draw-settings:has(> .settings-body) > :is(.settings-header, .settings-footer) {
+  position: static; flex-shrink: 0;
+}
 .settings-header {
   position: sticky; top: -16px; z-index: 1; background: #fdfcf8;
   display: flex; justify-content: space-between; align-items: center; padding: 8px 0;
