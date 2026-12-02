@@ -9,6 +9,11 @@ import shops from './data/shops.js'
 import shopSourceMonth from './data/shop-source.js'
 
 const byId = (id) => document.getElementById(id)
+const courseVisitCount = document.createElement('strong')
+courseVisitCount.id = 'course-visit-count'
+const courseCandidateStats = document.createElement('span')
+courseCandidateStats.id = 'course-candidate-stats'
+byId('station-stats').replaceChildren(courseVisitCount, courseCandidateStats)
 const appTitle = document.title
 const courseEditContext = byId('course-edit-context')
 let courseEditTarget = null
@@ -1627,7 +1632,7 @@ function renderCourse(station, queryPrefix, sharedCourse) {
   for (const [selector, open] of returnDisclosures) {
     byId('course').querySelector(`[data-category="${returnCategory}"] ${selector}`)?.toggleAttribute('open', open)
   }
-  const stats = byId('course-candidate-stats')
+  const stats = courseCandidateStats
   renderSharedCourseChanges()
   const statsParts = [formatCandidateCounts(candidateCounts) || '없음']
   if (courseRadius.value) {
@@ -1648,7 +1653,6 @@ function renderCourse(station, queryPrefix, sharedCourse) {
   radiusExceptions.hidden = !courseRadius.value || !exceptions.length
   radiusExceptions.textContent = exceptions.length
     ? `${exceptions.join('·')} 후보는 거리 조건으로 제외하지 않아요.` : ''
-  arrangeCourseStops()
   renderCourseMap(station)
 }
 
@@ -1716,7 +1720,16 @@ function renderSharedCourseChanges() {
 function arrangeCourseStops() {
   const course = byId('course')
   const stops = new Map([...course.children].map((item) => [item.dataset.category, item]))
-  for (const key of visitOrder()) course.append(stops.get(key))
+  const active = document.activeElement
+  const order = visitOrder()
+  const included = order.filter((key) => !omittedStops.has(key))
+  const displayed = [...order.filter((key) => omittedStops.has(key)), ...included]
+  course.dataset.includedStops = String(included.length)
+  displayed.forEach((key, index) => {
+    const card = stops.get(key)
+    if (course.children[index] !== card) course.insertBefore(card, course.children[index] ?? null)
+  })
+  if (course.contains(active)) focusSection(active, 'nearest')
 }
 
 byId('edit-course-summary').addEventListener('click', () => {
@@ -1748,7 +1761,6 @@ courseRadius.addEventListener('change', () => {
 
 courseOrder.addEventListener('change', () => {
   if (!selected) return
-  arrangeCourseStops()
   renderCourseMap(selected)
   clearShareFeedback()
   saveDraft(selected)
@@ -1914,6 +1926,7 @@ mapPlace.addEventListener('keydown', (event) => {
 
 function renderCourseMap(station) {
   closeMapPlace()
+  arrangeCourseStops()
   byId('omitted-course-actions').hidden = !omittedStops.size
   byId('restore-omitted').textContent = `뺀 분류 모두 다시 넣기 · ${omittedStops.size}개`
   byId('course-restore-status').hidden = true
@@ -1925,7 +1938,7 @@ function renderCourseMap(station) {
     card.querySelector('.course-card-step').textContent = index < 0 ? '' : String(index + 1)
   }
   const route = [[null, station], ...included.map((key) => [key, courseSelection.get(key)])]
-  byId('course-visit-count').textContent = `방문 계획 ${route.slice(1).filter(([, place]) => place).length}곳`
+  courseVisitCount.textContent = `방문 계획 ${route.slice(1).filter(([, place]) => place).length}곳`
   const pendingStops = included.filter((key) => !courseSelection.has(key))
   const pending = byId('course-pending')
   pending.hidden = !pendingStops.length

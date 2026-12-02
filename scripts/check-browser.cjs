@@ -342,6 +342,13 @@ async function checkFilterScopes(browser) {
 async function checkCourseSummaryEntry(browser) {
   const context = await browser.newContext({ viewport: { width: 320, height: 844 }, reducedMotion: 'reduce' })
   try {
+    const pageUrl = new URL(home)
+    await context.route(url => url.origin === pageUrl.origin && url.pathname === pageUrl.pathname, async route => {
+      const response = await route.fetch()
+      const body = (await response.text()).replace('<strong id="course-visit-count"></strong><span id="course-candidate-stats"></span>', '')
+      assert.ok(!body.includes('id="course-visit-count"'), 'The older HTML fixture has no module-owned stats children')
+      await route.fulfill({ response, body })
+    })
     const page = await context.newPage()
     await page.goto(new URL('?course=0208', home).href)
     assert.ok(await page.locator('#course-overview').evaluate(n =>
@@ -842,11 +849,15 @@ async function main() {
     assert.equal(await page.locator('#course-order-status').textContent(), '')
     await page.getByRole('button', { name: '카페 빼기' }).click()
     assert.equal(await page.locator('#course-visit-count').innerText(), '방문 계획 2곳')
+    assert.deepEqual(await page.locator('#course > .course-stop').evaluateAll(nodes => nodes.map(n => n.dataset.category)), ['cafe', 'activity', 'food'])
     assert.match(await shorterOrder.innerText(), /^먹거리 → 놀거리 순서 적용/)
     await shorterOrder.click()
+    assert.deepEqual(await page.locator('#course > .course-stop').evaluateAll(nodes => nodes.map(n => n.dataset.category)), ['cafe', 'food', 'activity'])
     await page.getByRole('button', { name: '카페 추가하기' }).click()
     assert.equal(await page.locator('#course-visit-count').innerText(), '방문 계획 3곳')
     assert.equal(await page.locator('#course-order').inputValue(), 'food,cafe,activity')
+    assert.deepEqual(await page.locator('#course > .course-stop').evaluateAll(nodes => nodes.map(n => n.dataset.category)), ['food', 'cafe', 'activity'])
+    assert.ok(await page.getByRole('button', { name: '카페 빼기', exact: true }).evaluate(n => n === document.activeElement))
     await search.fill('없는역검증')
     assert.match(await page.locator('#station-search-status').innerText(), /일치하는 역이 없어요.*양평역 5호선/)
     assert.equal(await page.locator('#station-matches li').count(), 0)
