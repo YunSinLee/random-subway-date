@@ -858,9 +858,9 @@ function resumeCurrentCourse(station, centerOnMap = false) {
   return true
 }
 
-function selectStation(station, centerOnMap = false, scroll = true, sharedCourse = null, useNearbyDefaults = false, loadedDraft = undefined) {
+function selectStation(station, centerOnMap = false, scroll = true, sharedCourse = null, useNearbyDefaults = false, loadedDraft = undefined, preserveCustomInput = false) {
   if (drawing) return
-  customFormDrafts.clear()
+  if (!preserveCustomInput) customFormDrafts.clear()
   lastCourseEditor = null
   courseActionReturn = null
   byId('return-to-course-editor').hidden = true
@@ -3228,9 +3228,15 @@ function restorePage(initial = false) {
   const localId = params.get('course')
   const stationId = localId ?? params.get('station')
   const linkedStation = stations.get(stationId)
-  setCoursePage(Boolean(linkedStation && (localId || params.get('view') === 'course')))
+  const coursePage = Boolean(linkedStation && (localId || params.get('view') === 'course'))
+  const displayChanged = coursePage !== byId('result').classList.contains('course-page')
+  setCoursePage(coursePage)
   if (linkedStation) {
-    selectStation(linkedStation, true, !initial, localId ? null : params)
+    const origin = history.state?.sharedCourseOrigin
+    // A display-only history step keeps the current edit's temporary fields, never another course's.
+    const sameSharedEdit = !initial && displayChanged && !localId && viewingSharedCourse && linkedStation === selected &&
+      origin?.station === linkedStation.id && origin.course === openedSharedCourse
+    selectStation(linkedStation, true, !initial, localId ? null : params, false, undefined, sameSharedEdit)
     return
   }
   byId('invalid-course-link').hidden = stationId === null
