@@ -1029,6 +1029,41 @@ async function main() {
     assert.equal(await page.getByLabel('후보 거리').inputValue(), '800')
     assert.equal(await page.getByLabel('방문 순서').inputValue(), 'cafe,food,activity')
 
+    {
+      // Independent WGS84 oracle (GeographicLib 2.1): 599.336m -> 299.668m, saving 299.668m.
+      // One meridian, current 0 -> 3 -> 1 -> 2 versus ascending 0 -> 1 -> 2 -> 3;
+      // at the UI's 10m precision this is 600m -> 300m, saving 300m. No app distance helper.
+      // https://geographiclib.sourceforge.io/html/python/examples.html#basic-geodesic-calculations
+      const knownDistancePage = await browser.newPage({ reducedMotion: 'reduce' })
+      try {
+        await knownDistancePage.route('**/data/network.js', async route => {
+          const response = await route.fetch()
+          const network = JSON.parse((await response.text()).slice('export default '.length))
+          Object.assign(network.stations.find(station => station.id === '0150'), { lat: 37.554921, lon: 126.971613 })
+          await route.fulfill({ response, body: 'export default ' + JSON.stringify(network) })
+        })
+        await knownDistancePage.route('**/data/places.js', route => route.fulfill({
+          contentType: 'application/javascript', body: 'export default ' + JSON.stringify({ '0150': {
+            activity: [['QA 북쪽 A', 'QA 좌표 A', '거리 검산용', 300, 37.557621, 126.971613]],
+            food: [['QA 북쪽 F', 'QA 좌표 F', '거리 검산용', 100, 37.555821, 126.971613]],
+            cafe: [['QA 북쪽 C', 'QA 좌표 C', '거리 검산용', 200, 37.556721, 126.971613]],
+          } }),
+        }))
+        await knownDistancePage.goto(new URL('?station=0150&view=course', home).href)
+        await openCourseSettings(knownDistancePage)
+        const knownProposal = knownDistancePage.locator('#shortest-order')
+        assert.equal(await knownDistancePage.locator('#course-distance').innerText(), '코스 직선 거리 합계 · 약 600m (3/3구간)')
+        assert.equal(await knownProposal.locator('.course-order-comparison').innerText(), '직선 거리 합계 약 600m → 약 300m')
+        assert.match(await knownProposal.innerText(), /^먹거리 → 카페 → 놀거리 순서 적용 · 직선 거리 약 300m 단축/)
+        await knownProposal.click()
+        assert.equal(await knownDistancePage.locator('#course-order').inputValue(), 'food,cafe,activity')
+        assert.equal(await knownDistancePage.locator('#course-distance').innerText(), '코스 직선 거리 합계 · 약 300m (3/3구간)')
+        assert.match(await knownDistancePage.locator('#course-order-status').innerText(), /직선 거리 합계 약 600m → 약 300m/)
+        await knownDistancePage.getByRole('button', { name: '이전 방문 순서로 되돌리기', exact: true }).click()
+        assert.equal(await knownDistancePage.locator('#course-distance').innerText(), '코스 직선 거리 합계 · 약 600m (3/3구간)')
+      } finally { await knownDistancePage.close() }
+    }
+
     await page.locator('#back-to-draw').click()
     const search = page.getByRole('searchbox')
     await search.fill('서울역')
