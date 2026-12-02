@@ -21,6 +21,8 @@ async function checkRepeatedPlacePlan(browser) {
     })
     await page.goto(url.href)
     assert.equal(await page.locator('#course-visit-count').innerText(), '방문 계획 2단계 · 같은 이름·주소 포함')
+    await page.locator('#show-course-location').click()
+    await page.locator('#open-course-directions').click()
     const duplicateSegment = page.locator('#course-walk-links li').nth(1)
     assert.match(await duplicateSegment.innerText(), /^먹거리 → 카페 · 강다짐/)
     const directions = new URL(await duplicateSegment.locator('a').getAttribute('href'))
