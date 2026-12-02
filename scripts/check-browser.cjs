@@ -515,6 +515,40 @@ async function checkCandidateComparison(browser) {
     assert.ok(layout[1].width > 320, 'Intermediate comparison and direct entry retain a readable card width')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 820)
     assert.equal(await food.locator('div[aria-live] > strong').innerText(), '미소떡볶이')
+    const latePhotoPage = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+    let releasePhoto
+    const photoGate = new Promise(resolve => { releasePhoto = resolve })
+    try {
+      const photoPath = '/assets/place-photos/555520365-1355377ec4fc412e.webp'
+      await latePhotoPage.route('**' + photoPath, async route => { await photoGate; await route.continue() })
+      const requested = latePhotoPage.waitForRequest(request => new URL(request.url()).pathname.endsWith(photoPath))
+      await latePhotoPage.goto(new URL('?course=1958', home).href)
+      await latePhotoPage.locator('#course-overview [data-change-category="food"]').click()
+      await requested
+      const lateFood = latePhotoPage.locator('#course [data-category="food"]')
+      const latePicker = lateFood.locator('.candidate-picker')
+      const cafeEntry = latePhotoPage.locator('#course [data-category="cafe"] .custom-place')
+      await cafeEntry.locator('summary').click()
+      const cafeName = cafeEntry.getByRole('textbox', { name: '카페 장소 이름', exact: true })
+      await cafeName.fill('QA 사진 대기 중 카페')
+      const field = await cafeName.boundingBox()
+      const point = { x: field.x + field.width / 2, y: field.y + field.height / 2 }
+      releasePhoto()
+      await latePicker.locator('[aria-pressed="true"] img').evaluate(image => image.decode())
+      await latePicker.locator('[aria-pressed="true"] img[data-ready]').waitFor()
+      await latePhotoPage.evaluate(() => new Promise(requestAnimationFrame))
+      assert.ok(await lateFood.locator('.course-card-art').isVisible(), 'A late photo does not collapse the preceding card while editing another place')
+      assert.equal(await cafeName.inputValue(), 'QA 사진 대기 중 카페')
+      assert.ok(await cafeName.evaluate((node, point) => node === document.activeElement && node === document.elementFromPoint(point.x, point.y), point),
+        'The focused input remains at the same intended pointer point after the photo arrives')
+      await latePicker.locator('summary').click()
+      await latePhotoPage.evaluate(() => new Promise(requestAnimationFrame))
+      await latePicker.locator('summary').click()
+      assert.ok(await lateFood.locator('.course-card-art').isHidden(), 'Explicitly reopening comparison restores the usual photo deduplication')
+    } finally {
+      releasePhoto()
+      await latePhotoPage.close()
+    }
     console.log('Passed: compare photo/no-photo candidates and return to the original with a stable entry and focus')
   } finally { await context.close() }
 }

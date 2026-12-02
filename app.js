@@ -1439,7 +1439,13 @@ function renderCourse(station, queryPrefix, sharedCourse) {
             image.height = 80
             image.loading = 'lazy'
             image.decoding = 'async'
-            image.addEventListener('load', () => { image.dataset.ready = 'true' }, { once: true })
+            image.addEventListener('load', () => {
+              const focusedCard = document.activeElement.closest('.course-stop')
+              if (picker.open && option.getAttribute('aria-pressed') === 'true' && focusedCard && focusedCard !== item) {
+                picker.dataset.deferPhotoFold = 'true'
+              }
+              image.dataset.ready = 'true'
+            }, { once: true })
             const credit = externalMapLink(label, `https://map.naver.com/p/entry/place/${photo.placeId}`)
             credit.setAttribute('aria-label', label + ' 사진 출처 · 네이버 지도')
             photoSources.append(credit)
@@ -1506,7 +1512,10 @@ function renderCourse(station, queryPrefix, sharedCourse) {
           delete picker.dataset.fromOverview
         }
         picker.addEventListener('toggle', () => {
-          if (!picker.open) delete picker.dataset.fromOverview
+          if (!picker.open) {
+            delete picker.dataset.fromOverview
+            delete picker.dataset.deferPhotoFold
+          }
         })
         picker.addEventListener('keydown', (event) => {
           if (event.key !== 'Escape' || !picker.open || event.isComposing) return
