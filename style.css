@@ -741,3 +741,32 @@ footer { padding: 15px 0 23px; }
 }
 .course-card-art a:hover { text-decoration: underline; }
 .course-card-art a:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+
+/* A single decision surface: equal attributes, current choice stays alongside alternatives. */
+.candidate-comparison { width: min(1120px, calc(100% - 32px)); max-height: calc(100svh - 32px); padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: #fffefa; color: #242722; overflow-y: auto; }
+.candidate-comparison::backdrop { background: #14231c88; }
+.comparison-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.comparison-header h2 { font-size: 20px; margin: 0; }
+.comparison-header button { width: auto; flex: none; min-height: 44px; }
+.candidate-comparison > ul { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); grid-template-rows: auto 150px auto auto auto auto auto auto; gap: 8px 12px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 10px; }
+.candidate-comparison li { grid-row: 1 / span 8; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; gap: 8px; scroll-snap-align: end; background: #fffefa; min-width: 0; }
+.candidate-comparison li:has(> button[aria-pressed="true"]) { position: sticky; left: 0; z-index: 1; box-shadow: 8px 0 0 #fffefa; }
+.candidate-comparison li > button, .candidate-comparison li > button.candidate-with-photo { grid-row: 1 / span 7; display: grid; grid-template-rows: subgrid; gap: 8px; padding: 10px; border-radius: 10px; }
+.candidate-comparison button[aria-pressed="true"]::before { content: none; }
+.candidate-comparison .candidate-copy { display: contents; }
+.candidate-comparison .candidate-copy > * { margin: 0; }
+.candidate-comparison .candidate-copy strong { font-size: 17px; line-height: 1.4; }
+.candidate-comparison .candidate-state { color: var(--green); font-weight: 750; font-size: 12px; }
+.comparison-media { position: relative; overflow: hidden; min-height: 0; display: grid; place-items: center; height: 100%; background: #ecece4; border-radius: 7px; font-size: 12px; text-align: center; }
+.candidate-comparison .candidate-photo { position: absolute; inset: 0; opacity: 0; float: none; width: 100%; height: 100%; margin: 0; border-radius: 7px; object-fit: cover; }
+.candidate-comparison .candidate-confirm { display: grid; place-items: center; min-height: 44px; color: var(--green); font-weight: 750; border-top: 1px solid var(--border); }
+.candidate-comparison li > a { min-height: 44px; }
+@media (max-width: 680px) {
+  .candidate-comparison { width: calc(100% - 20px); max-height: calc(100svh - 20px); padding: 12px; }
+  .comparison-header h2 { font-size: 18px; }
+  .candidate-comparison > ul { grid-auto-columns: calc((100% - 12px) / 2); grid-template-rows: auto 96px auto auto auto auto auto auto; }
+  .candidate-comparison .candidate-copy strong { font-size: 14px; }
+  .candidate-comparison li > button, .candidate-comparison li > button.candidate-with-photo { padding: 7px; }
+}
+
+.candidate-comparison .candidate-photo[data-ready] { opacity: 1; }

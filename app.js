@@ -1107,8 +1107,8 @@ function renderCourse(station, queryPrefix, sharedCourse) {
           added.textContent = '거리 확대 후 추가된 후보'
           option.append(added)
         }
-        picker.open = true
-        focusSection(picker.querySelector('summary'))
+        openCandidatePicker(picker)
+        if (!picker.querySelector('dialog')) focusSection(picker.querySelector('summary'))
       } else {
         focusSection(card.querySelector('h3'))
       }
@@ -1401,6 +1401,12 @@ function renderCourse(station, queryPrefix, sharedCourse) {
         keyboardHint.id = `candidate-keyboard-hint-${key}`
         keyboardHint.textContent = '방향키로 이동하고 Enter로 선택할 수 있어요.'
         summary.setAttribute('aria-describedby', keyboardHint.id)
+        const comparison = byId('result').classList.contains('course-page') ? document.createElement('dialog') : null
+        if (comparison) {
+          comparison.className = 'candidate-comparison'
+          comparison.setAttribute('aria-label', category + ' 장소 비교')
+          keyboardHint.textContent = '옆으로 넘겨 비교해요. 방향키로 이동하고 Enter로 선택할 수 있어요.'
+        }
         const options = document.createElement('ul')
         const sources = new Set(candidates.map(candidateSource))
         const sharedSource = sources.size === 1 ? [...sources][0] : null
@@ -1410,6 +1416,7 @@ function renderCourse(station, queryPrefix, sharedCourse) {
         const buttons = candidates.map((candidate, candidateIndex) => {
           const [label, address, description, meters, , , mapSearch, , access] = candidate
           const row = document.createElement('li')
+          row.dataset.candidateIndex = candidateIndex
           const option = document.createElement('button')
           option.type = 'button'
           const copy = document.createElement('span')
@@ -1424,16 +1431,33 @@ function renderCourse(station, queryPrefix, sharedCourse) {
           origin.textContent = candidateSource(candidate)
           const distance = access === 'transit' ? '대중교통 이동'
             : meters === undefined ? '거리 미확인' : straightDistance(meters)
+          const media = comparison ? document.createElement('span') : null
+          if (media) {
+            const state = document.createElement('span')
+            state.className = 'candidate-state'
+            state.textContent = candidateIndex === index ? '현재 선택' : '대안'
+            media.className = 'comparison-media'
+            media.textContent = '등록된 사진 없음'
+            option.append(state, media)
+          }
           meta.textContent = [distance, address].filter(Boolean).join(' · ')
           copy.append(name)
-          if (candidate !== custom && description) {
+          if (comparison || (candidate !== custom && description)) {
             const details = document.createElement('span')
             details.className = 'candidate-description'
-            details.textContent = description
+            details.textContent = candidate === custom ? '직접 추가한 장소' : description || '설명 정보 없음'
             copy.append(details)
           }
-          copy.append(meta)
-          if (!sharedSource) copy.append(origin)
+          if (comparison) {
+            meta.className = 'candidate-distance'
+            meta.textContent = distance + (meters === undefined && access !== 'transit' && courseRadius.value ? ' · ' + radiusLabel(courseRadius.selectedOptions[0]) + ' 이내 여부 미확인' : '')
+            const location = document.createElement('span')
+            location.className = 'candidate-address'
+            location.textContent = address || '주소 정보 없음'
+            if (!sharedSource) location.append(document.createElement('br'), origin)
+            copy.append(meta, location)
+          } else copy.append(meta)
+          if (!sharedSource && !comparison) copy.append(origin)
           const photo = byId('result').classList.contains('course-page') && venuePhotos.get(placeKey(candidate))
           if (photo) {
             const image = document.createElement('img')
@@ -1456,19 +1480,28 @@ function renderCourse(station, queryPrefix, sharedCourse) {
             photoSources.append(credit)
             image.addEventListener('error', () => {
               image.remove()
+              if (media) media.textContent = '사진을 불러오지 못했어요'
               option.classList.remove('candidate-with-photo')
               credit.remove()
               if (!photoSources.querySelector('a')) photoSources.remove()
             }, { once: true })
             option.classList.add('candidate-with-photo')
-            option.append(image)
+            if (media) { media.textContent = '사진 준비 중'; media.append(image) }
+            else option.append(image)
           }
           option.append(copy)
+          if (comparison) {
+            const confirm = document.createElement('span')
+            confirm.className = 'candidate-confirm'
+            confirm.textContent = candidateIndex === index ? '선택 유지' : '이 장소로 바꾸기'
+            option.append(confirm)
+          }
           option.addEventListener('keydown', (event) => {
-            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+            if (!['ArrowUp', 'ArrowDown', ...(comparison ? ['ArrowLeft', 'ArrowRight'] : [])].includes(event.key)) return
             event.preventDefault()
-            const step = event.key === 'ArrowUp' ? -1 : 1
-            buttons[(candidateIndex + step + buttons.length) % buttons.length].focus()
+            const ordered = [...options.querySelectorAll('li > button')]
+            const step = ['ArrowUp', 'ArrowLeft'].includes(event.key) ? -1 : 1
+            ordered[(ordered.indexOf(option) + step + ordered.length) % ordered.length].focus()
           })
           option.addEventListener('click', () => {
             const fromOverview = picker.dataset.fromOverview === 'true'
@@ -1497,7 +1530,13 @@ function renderCourse(station, queryPrefix, sharedCourse) {
               ? '바꾼 장소 지도에서 확인' : '지도 미표시 이유 확인'
           }
           renderSharedCourseChanges()
-          buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)))
+          buttons.forEach((button, i) => {
+            button.setAttribute('aria-pressed', String(i === index))
+            if (comparison) {
+              button.querySelector('.candidate-state').textContent = i === index ? '현재 선택' : '대안'
+              button.querySelector('.candidate-confirm').textContent = i === index ? '선택 유지' : '이 장소로 바꾸기'
+            }
+          })
           renderCourseMap(station)
           saveDraft(station)
           if (resolvingSharedPlace) {
@@ -1507,16 +1546,23 @@ function renderCourse(station, queryPrefix, sharedCourse) {
         }
         buttons[index].setAttribute('aria-pressed', 'true')
         summary.addEventListener('click', (event) => {
+          if (comparison) {
+            event.preventDefault()
+            openCandidatePicker(picker)
+            return
+          }
           if (event.detail !== 0 || picker.open) return
           event.preventDefault()
           picker.open = true
           buttons[index].focus()
         })
         closeCandidates = () => {
+          if (comparison?.open) comparison.close()
           picker.open = false
           delete picker.dataset.fromOverview
         }
         picker.addEventListener('toggle', () => {
+          if (picker.open && comparison && !comparison.open) openCandidatePicker(picker)
           if (!picker.open) {
             delete picker.dataset.fromOverview
             delete picker.dataset.deferPhotoFold
@@ -1532,14 +1578,35 @@ function renderCourse(station, queryPrefix, sharedCourse) {
           if (overviewButton) overviewButton.focus()
           else summary.focus()
         })
-        picker.append(summary, keyboardHint, options)
+        picker.append(summary)
+        const comparisonBody = comparison ?? picker
+        if (comparison) {
+          const header = document.createElement('div')
+          header.className = 'comparison-header'
+          const heading = document.createElement('h2')
+          heading.textContent = category + ' · 장소 비교'
+          const close = document.createElement('button')
+          close.type = 'button'
+          close.textContent = '비교 닫기'
+          close.setAttribute('aria-label', category + ' 비교 닫기')
+          close.addEventListener('click', () => {
+            const target = picker.dataset.fromOverview === 'true' && byId('course-overview').querySelector(`[data-change-category="${key}"]`)
+            closeCandidates()
+            ;(target || summary).focus()
+          })
+          header.append(heading, close)
+          comparison.append(header)
+          comparison.addEventListener('close', () => { picker.open = false })
+          picker.append(comparison)
+        }
+        comparisonBody.append(keyboardHint, options)
         if (sharedSource) {
           const source = document.createElement('p')
           source.className = 'candidate-source candidate-shared-source'
           source.textContent = sharedSource
-          picker.append(source)
+          comparisonBody.append(source)
         }
-        if (photoSources.querySelector('a')) picker.append(photoSources)
+        if (photoSources.querySelector('a')) comparisonBody.append(photoSources)
         if (byId('result').classList.contains('course-page')) candidatePicker = picker
         else actions.append(picker)
       }
@@ -1874,6 +1941,19 @@ undoShortestOrder.addEventListener('click', () => {
   byId('course-order-status').textContent = `이전 방문 순서로 돌아왔어요. ${courseOrder.selectedOptions[0].textContent} · ${byId('course-distance').textContent}`
 })
 
+function openCandidatePicker(picker) {
+  const comparison = picker.querySelector('dialog.candidate-comparison')
+  picker.open = true
+  if (!comparison || comparison.open) return
+  const options = comparison.querySelector('ul')
+  const rows = [...options.children].sort((a, b) => Number(a.dataset.candidateIndex) - Number(b.dataset.candidateIndex))
+  const current = rows.find(row => row.querySelector('button').getAttribute('aria-pressed') === 'true')
+  options.replaceChildren(...[current, ...rows.filter(row => row !== current)].filter(Boolean))
+  for (const button of options.querySelectorAll('li > button')) button.toggleAttribute('autofocus', button.getAttribute('aria-pressed') === 'true')
+  options.scrollLeft = 0
+  comparison.showModal()
+}
+
 function focusSection(element, block = 'center') {
   if (drawSettings.contains(element) && !drawSettings.open) drawSettings.showModal()
   if (courseMapDisclosure.contains(element)) courseMapDisclosure.open = true
@@ -2030,8 +2110,8 @@ function renderCourseMap(station) {
       change.setAttribute('aria-label', category + ' 바꾸기')
       change.addEventListener('click', () => {
         picker.dataset.fromOverview = 'true'
-        picker.open = true
-        focusSection(picker.querySelector('summary'))
+        openCandidatePicker(picker)
+        if (!picker.querySelector('dialog')) focusSection(picker.querySelector('summary'))
       })
       row.append(change)
     }
