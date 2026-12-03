@@ -9,6 +9,17 @@ import shops from './data/shops.js'
 import shopSourceMonth from './data/shop-source.js'
 
 const byId = (id) => document.getElementById(id)
+const courseVisitCount = document.createElement('strong')
+courseVisitCount.id = 'course-visit-count'
+const courseCandidateStats = document.createElement('span')
+courseCandidateStats.id = 'course-candidate-stats'
+byId('station-stats').replaceChildren(courseVisitCount, courseCandidateStats)
+const openPhotoCourse = document.createElement('button')
+openPhotoCourse.id = 'open-photo-course'
+openPhotoCourse.type = 'button'
+openPhotoCourse.textContent = '사진·장소 비교하기'
+openPhotoCourse.hidden = true
+byId('show-course-location').before(openPhotoCourse)
 const appTitle = document.title
 const courseEditContext = byId('course-edit-context')
 let courseEditTarget = null
@@ -133,10 +144,7 @@ for (const station of stations.values()) {
   label.textContent = station.name
   marker.append(title, circle, label)
   function openStationCourse() {
-    if (station === selected && !byId('result').hidden) {
-      focusSection(byId('station-name'))
-      return
-    }
+    if (resumeCurrentCourse(station)) return
     selectStation(station)
     byId('station-name').focus({ preventScroll: true })
   }
@@ -382,9 +390,10 @@ function refreshDrawPool() {
   }
   const drawPoolNotice = byId('draw-pool')
   if (drawPoolNotice.textContent !== message) drawPoolNotice.textContent = message
+  const singleLineName = enabled.size === 1 ? lines.get([...enabled][0]).name : null
   const settingsMessage = count
-    ? `뽑기 후보 ${count}개 역 · ${enabled.size}개 노선 선택`
-    : enabled.size ? '조건에 맞는 역이 없어요. 장소 후보 조건을 끄거나 다른 노선을 켜보세요.'
+    ? `뽑기 후보 ${count}개 역 · ${singleLineName ?? `${enabled.size}개 노선`} 선택`
+    : enabled.size ? `${singleLineName ? singleLineName + ' · ' : ''}조건에 맞는 역이 없어요. 장소 후보 조건을 끄거나 다른 노선을 켜보세요.`
       : '선택한 노선이 없어요. 뽑을 노선을 하나 이상 켜주세요.'
   const settingsPool = byId('settings-pool')
   if (settingsPool.textContent !== settingsMessage) settingsPool.textContent = settingsMessage
@@ -484,6 +493,10 @@ const draftKey = 'subway-date:draft'
 const editedCoursesKey = 'subway-date:edited-courses'
 let draftReadFailed = false
 let unreadDraftContext = null
+const courseReplacementHint = document.createElement('p')
+courseReplacementHint.id = 'updated-course-replacement'
+courseReplacementHint.hidden = true
+byId('open-updated-course').before(courseReplacementHint)
 
 function updateCourseContext() {
   const summary = byId('course-context')
@@ -493,7 +506,21 @@ function updateCourseContext() {
   let text = '이 기기에 저장된 코스'
   let action = '공유 동작 보기'
   let target = 'share-course-primary'
-  if (!recovery.hidden) {
+  const changedElsewhere = !viewingSharedCourse && !byId('updated-course-actions').hidden
+  const replacement = byId('updated-course-replacement')
+  const pending = customFormDrafts.size > 0
+  const replacing = changedElsewhere && (draftSavePaused || pending)
+  replacement.hidden = !replacing
+  replacement.textContent = replacing
+    ? `최신 코스를 열면 ${[draftSavePaused && '현재 편집', pending && '미제출 입력'].filter(Boolean).join('·')}은 사라져요.${pending ? ' 미제출 입력은 저장·공유되지 않아요.' : ''}`
+    : ''
+  if (replacing) byId('open-updated-course').setAttribute('aria-describedby', replacement.id)
+  else byId('open-updated-course').removeAttribute('aria-describedby')
+  if (changedElsewhere && (recovery.hidden || recovery.dataset.kind === 'metadata')) {
+    text = '다른 탭 변경 · 현재 화면 자동 저장 중지'
+    action = '저장본 변경 확인'
+    target = 'open-updated-course'
+  } else if (!recovery.hidden) {
     const metadata = recovery.dataset.kind === 'metadata'
     text = metadata ? '코스 저장됨 · 목록 갱신 필요'
       : recovery.dataset.kind === 'read' ? unreadDraftContext?.edited ? '현재 편집 미저장' : '저장본 확인 실패 · 자동 저장 중지'
@@ -607,12 +634,22 @@ function editedCourseIds() {
   return []
 }
 
-function savedPlaceNames(params) {
+function savedPlaces(params) {
   const order = courseOrders.find((keys) => keys.join(',') === params.get('order')) ?? courseOrders[0]
   return order.map((key) => {
     const value = params.get(key)
-    return readCustomPlace(value)?.[0] ?? readPlaceIdentity(value, 160, 250)?.[0]
+    return readCustomPlace(value) ?? readPlaceIdentity(value, 160, 250)
   }).filter(Boolean)
+}
+
+function hasRepeatedPlaces(places) {
+  return new Set(places.map(placeKey)).size < places.length
+}
+
+function visitCountText(places, placeLabel = '방문 계획', stepLabel = placeLabel) {
+  return hasRepeatedPlaces(places)
+    ? `${stepLabel} ${places.length}단계 · 같은 이름·주소 포함`
+    : `${placeLabel} ${places.length}곳`
 }
 
 function renderSavedCourses() {
@@ -629,8 +666,9 @@ function renderSavedCourses() {
     button.type = 'button'
     button.dataset.stationId = id
     if (!viewingSharedCourse && station === selected) button.setAttribute('aria-current', 'true')
-    const selectedPlaces = savedPlaceNames(new URLSearchParams(draft.course))
-    button.textContent = `${stationMapQuery(station)} · 선택한 장소 ${selectedPlaces.length}곳`
+    const places = savedPlaces(new URLSearchParams(draft.course))
+    const selectedPlaces = places.map(([name]) => name)
+    button.textContent = `${stationMapQuery(station)} · ${visitCountText(places, '선택한 장소', '방문 계획')}`
     if (selectedPlaces.length) {
       const preview = document.createElement('span')
       preview.className = 'saved-course-preview'
@@ -638,6 +676,11 @@ function renderSavedCourses() {
       button.append(preview)
     }
     button.addEventListener('click', () => {
+      const url = new URL(location.href)
+      url.search = new URLSearchParams({ course: station.id }).toString()
+      url.hash = ''
+      history.pushState(null, '', url)
+      setCoursePage(true)
       selectStation(station, true)
     })
     item.append(button)
@@ -677,7 +720,9 @@ window.addEventListener('storage', (event) => {
     if (drawResult && reveal.open && reveal.classList.contains('landed')) refreshDrawCourseNotice()
     if (viewingSharedCourse) refreshSharedSaveActions()
     else if (selected) {
-      byId('updated-course-actions').hidden = (readDraft(selected.id)?.course ?? null) === openedDraft
+      const latest = readDraft(selected.id)
+      if (!draftReadFailed) byId('updated-course-actions').hidden = !draftSavePaused && (latest?.course ?? null) === openedDraft
+      updateCourseContext()
     }
   }
 })
@@ -731,8 +776,9 @@ function courseParams({ includePreferences = true, preserveUnresolved = viewingS
 let viewingSharedCourse = false
 let openedSharedCourse = null
 let openedDraft = null
+let draftSavePaused = false
 
-function saveDraft(station, edited = true, saveShared = false) {
+function saveDraft(station, edited = true, saveShared = false, replaceUpdated = false) {
   const course = courseParams({ preserveUnresolved: !saveShared && viewingSharedCourse })
   const url = new URL(location.href)
   if (url.searchParams.has('station')) {
@@ -753,8 +799,15 @@ function saveDraft(station, edited = true, saveShared = false) {
     showStorageRecovery('read')
     return false
   }
-  readDraft(station.id)
+  const latestDraft = readDraft(station.id)
   if (draftReadFailed) return false
+  // Once editing has paused, even an external revert needs an explicit choice.
+  if (!saveShared && !replaceUpdated && (draftSavePaused || (latestDraft?.course ?? null) !== openedDraft)) {
+    draftSavePaused = true
+    byId('updated-course-actions').hidden = false
+    updateCourseContext()
+    return false
+  }
   try {
     localStorage.getItem(editedCoursesKey)
   } catch {
@@ -769,6 +822,7 @@ function saveDraft(station, edited = true, saveShared = false) {
     return false
   }
   openedDraft = serialized
+  draftSavePaused = false
   try {
     localStorage.setItem(draftKey, JSON.stringify({ station: station.id, course: serialized }))
     if (edited) {
@@ -788,9 +842,26 @@ function saveDraft(station, edited = true, saveShared = false) {
   return true
 }
 
-function selectStation(station, centerOnMap = false, scroll = true, sharedCourse = null, useNearbyDefaults = false) {
+function resumeCurrentCourse(station, centerOnMap = false) {
+  if (station !== selected) return false
+  if (byId('result').hidden && viewingSharedCourse) {
+    const url = new URL(recoveryCourseUrl())
+    if (!byId('result').classList.contains('course-page')) url.searchParams.delete('view')
+    history.replaceState({ ...history.state,
+      sharedCourseOrigin: { station: station.id, course: openedSharedCourse } }, '', url)
+  }
+  byId('result').hidden = false
+  if (centerOnMap) {
+    centerStation(station)
+    drawMap()
+  }
+  focusSection(byId('station-name'))
+  return true
+}
+
+function selectStation(station, centerOnMap = false, scroll = true, sharedCourse = null, useNearbyDefaults = false, loadedDraft = undefined, preserveCustomInput = false) {
   if (drawing) return
-  customFormDrafts.clear()
+  if (!preserveCustomInput) customFormDrafts.clear()
   lastCourseEditor = null
   courseActionReturn = null
   byId('return-to-course-editor').hidden = true
@@ -798,6 +869,7 @@ function selectStation(station, centerOnMap = false, scroll = true, sharedCourse
   courseEditTarget = null
   courseEditContext.remove()
   unreadDraftContext = null
+  draftSavePaused = false
   if (selected && selected !== station) markers.get(selected.id).marker.removeAttribute('aria-current')
   selected = station
   markers.get(station.id).marker.setAttribute('aria-current', 'true')
@@ -812,7 +884,7 @@ function selectStation(station, centerOnMap = false, scroll = true, sharedCourse
   byId('invalid-course-link').hidden = true
   byId('course-tools').open = false
   byId('course-settings').open = false
-  const draft = readDraft(station.id)
+  const draft = loadedDraft === undefined ? readDraft(station.id) : loadedDraft
   if (draftReadFailed && !sharedCourse) unreadDraftContext = { station: station.id, edited: false }
   openedDraft = draft?.course ?? null
   byId('updated-course-actions').hidden = true
@@ -1164,7 +1236,17 @@ function renderCourse(station, queryPrefix, sharedCourse) {
       customEntry.open = pendingInput.open
     }
     customEntry.append(addLabel, form)
+    addLabel.addEventListener('click', (event) => {
+      if (customEntry.open) return
+      event.preventDefault()
+      customEntry.open = true
+      focusSection(placeName)
+    })
     customEntry.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && (event.isComposing || event.keyCode === 229)) {
+        event.preventDefault()
+        return
+      }
       if (event.key !== 'Escape' || !customEntry.open || event.isComposing) return
       event.preventDefault()
       event.stopPropagation()
@@ -1320,28 +1402,68 @@ function renderCourse(station, queryPrefix, sharedCourse) {
         keyboardHint.textContent = '방향키로 이동하고 Enter로 선택할 수 있어요.'
         summary.setAttribute('aria-describedby', keyboardHint.id)
         const options = document.createElement('ul')
+        const sources = new Set(candidates.map(candidateSource))
+        const sharedSource = sources.size === 1 ? [...sources][0] : null
+        const photoSources = document.createElement('p')
+        photoSources.className = 'candidate-photo-sources'
+        photoSources.append('사진 출처 · 네이버 지도: ')
         const buttons = candidates.map((candidate, candidateIndex) => {
           const [label, address, description, meters, , , mapSearch, , access] = candidate
           const row = document.createElement('li')
           const option = document.createElement('button')
           option.type = 'button'
+          const copy = document.createElement('span')
+          copy.className = 'candidate-copy'
           if (Number.isFinite(meters)) option.dataset.distance = meters
           const name = document.createElement('strong')
           name.textContent = label
           const meta = document.createElement('span')
+          meta.className = 'candidate-meta'
           const origin = document.createElement('span')
           origin.className = 'candidate-source'
           origin.textContent = candidateSource(candidate)
           const distance = access === 'transit' ? '대중교통 이동'
             : meters === undefined ? '거리 미확인' : straightDistance(meters)
           meta.textContent = [distance, address].filter(Boolean).join(' · ')
-          option.append(name)
-          if (candidate !== custom && isCurated) {
+          copy.append(name)
+          if (candidate !== custom && description) {
             const details = document.createElement('span')
+            details.className = 'candidate-description'
             details.textContent = description
-            option.append(details)
+            copy.append(details)
           }
-          option.append(meta, origin)
+          copy.append(meta)
+          if (!sharedSource) copy.append(origin)
+          const photo = byId('result').classList.contains('course-page') && venuePhotos.get(placeKey(candidate))
+          if (photo) {
+            const image = document.createElement('img')
+            image.className = 'candidate-photo'
+            image.src = './assets/place-photos/' + photo.image
+            image.alt = ''
+            image.width = 80
+            image.height = 80
+            image.loading = 'lazy'
+            image.decoding = 'async'
+            image.addEventListener('load', () => {
+              const focusedCard = document.activeElement.closest('.course-stop')
+              if (picker.open && option.getAttribute('aria-pressed') === 'true' && focusedCard && focusedCard !== item) {
+                picker.dataset.deferPhotoFold = 'true'
+              }
+              image.dataset.ready = 'true'
+            }, { once: true })
+            const credit = externalMapLink(label, `https://map.naver.com/p/entry/place/${photo.placeId}`)
+            credit.setAttribute('aria-label', label + ' 사진 출처 · 네이버 지도')
+            photoSources.append(credit)
+            image.addEventListener('error', () => {
+              image.remove()
+              option.classList.remove('candidate-with-photo')
+              credit.remove()
+              if (!photoSources.querySelector('a')) photoSources.remove()
+            }, { once: true })
+            option.classList.add('candidate-with-photo')
+            option.append(image)
+          }
+          option.append(copy)
           option.addEventListener('keydown', (event) => {
             if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
             event.preventDefault()
@@ -1353,7 +1475,7 @@ function renderCourse(station, queryPrefix, sharedCourse) {
             closeCandidates()
             chooseCandidate(candidateIndex)
             const overviewButton = fromOverview && byId('course-overview').querySelector(`[data-change-category="${key}"]`)
-            if (overviewButton) overviewButton.focus()
+            if (overviewButton) focusSection(overviewButton)
             else if (summary.isConnected) summary.focus()
           })
           const mapLink = naverLink(mapSearch ? '출발점 지도' : '지도', candidateMapQuery(candidate, queryPrefix))
@@ -1395,7 +1517,10 @@ function renderCourse(station, queryPrefix, sharedCourse) {
           delete picker.dataset.fromOverview
         }
         picker.addEventListener('toggle', () => {
-          if (!picker.open) delete picker.dataset.fromOverview
+          if (!picker.open) {
+            delete picker.dataset.fromOverview
+            delete picker.dataset.deferPhotoFold
+          }
         })
         picker.addEventListener('keydown', (event) => {
           if (event.key !== 'Escape' || !picker.open || event.isComposing) return
@@ -1408,6 +1533,13 @@ function renderCourse(station, queryPrefix, sharedCourse) {
           else summary.focus()
         })
         picker.append(summary, keyboardHint, options)
+        if (sharedSource) {
+          const source = document.createElement('p')
+          source.className = 'candidate-source candidate-shared-source'
+          source.textContent = sharedSource
+          picker.append(source)
+        }
+        if (photoSources.querySelector('a')) picker.append(photoSources)
         if (byId('result').classList.contains('course-page')) candidatePicker = picker
         else actions.append(picker)
       }
@@ -1537,15 +1669,15 @@ function renderCourse(station, queryPrefix, sharedCourse) {
     const header = document.createElement('div')
     header.className = 'course-stop-header'
     header.append(number, title, toggle)
-    item.append(header, ...(candidatePicker ? [candidatePicker] : []), content, ...(placeMapActions ? [placeMapActions] : []), art, actions)
+    item.append(header, ...(candidatePicker ? [candidatePicker] : []), content, ...(placeMapActions ? [placeMapActions] : []), actions, art)
     return item
   }))
   for (const [selector, open] of returnDisclosures) {
     byId('course').querySelector(`[data-category="${returnCategory}"] ${selector}`)?.toggleAttribute('open', open)
   }
-  const stats = byId('station-stats')
+  const stats = courseCandidateStats
   renderSharedCourseChanges()
-  const statsParts = [formatCandidateCounts(candidateCounts) || '장소 후보 없음']
+  const statsParts = [formatCandidateCounts(candidateCounts) || '없음']
   if (courseRadius.value) {
     statsParts.push(courseRadius.selectedOptions[0].textContent)
   }
@@ -1556,7 +1688,7 @@ function renderCourse(station, queryPrefix, sharedCourse) {
     ? `대중교통 이동 후보 ${transitCandidateCount}곳은 거리 조건과 관계없이 표시`
     : `대중교통 이동 후보 ${transitCandidateCount}곳 포함`)
   if (outsideRadiusCount) statsParts.push(`거리 조건 밖 후보 ${outsideRadiusCount}곳 제외`)
-  stats.textContent = statsParts.join(' · ')
+  stats.textContent = ' · 후보 ' + statsParts.join(' · ')
   const radiusExceptions = byId('course-radius-exceptions')
   const exceptions = []
   if (unmeasuredCount) exceptions.push('거리 미확인')
@@ -1564,7 +1696,6 @@ function renderCourse(station, queryPrefix, sharedCourse) {
   radiusExceptions.hidden = !courseRadius.value || !exceptions.length
   radiusExceptions.textContent = exceptions.length
     ? `${exceptions.join('·')} 후보는 거리 조건으로 제외하지 않아요.` : ''
-  arrangeCourseStops()
   renderCourseMap(station)
 }
 
@@ -1632,12 +1763,19 @@ function renderSharedCourseChanges() {
 function arrangeCourseStops() {
   const course = byId('course')
   const stops = new Map([...course.children].map((item) => [item.dataset.category, item]))
-  for (const key of visitOrder()) course.append(stops.get(key))
+  const active = document.activeElement
+  const order = visitOrder()
+  const included = order.filter((key) => !omittedStops.has(key))
+  const displayed = [...order.filter((key) => omittedStops.has(key)), ...included]
+  course.dataset.includedStops = String(included.length)
+  displayed.forEach((key, index) => {
+    const card = stops.get(key)
+    if (course.children[index] !== card) course.insertBefore(card, course.children[index] ?? null)
+  })
+  if (course.contains(active)) focusSection(active, 'nearest')
 }
 
 byId('edit-course-summary').addEventListener('click', () => {
-  courseActionReturn = null
-  byId('return-to-course-editor').hidden = true
   byId('course-settings').open = true
   byId('edit-course-summary').setAttribute('aria-expanded', 'true')
   courseEditTarget = 'settings'
@@ -1645,7 +1783,15 @@ byId('edit-course-summary').addEventListener('click', () => {
   focusSection(courseRadius)
 })
 byId('course-settings').addEventListener('toggle', () => {
-  byId('edit-course-summary').setAttribute('aria-expanded', String(byId('course-settings').open))
+  const editor = byId('course-settings')
+  byId('edit-course-summary').setAttribute('aria-expanded', String(editor.open))
+})
+byId('course-settings').querySelector('summary').addEventListener('click', (event) => {
+  const editor = byId('course-settings')
+  if (!editor.open || !byId('result').classList.contains('course-page')) return
+  event.preventDefault()
+  editor.open = false
+  focusSection(byId('edit-course-summary'))
 })
 
 courseRadius.addEventListener('change', () => {
@@ -1658,7 +1804,6 @@ courseRadius.addEventListener('change', () => {
 
 courseOrder.addEventListener('change', () => {
   if (!selected) return
-  arrangeCourseStops()
   renderCourseMap(selected)
   clearShareFeedback()
   saveDraft(selected)
@@ -1701,7 +1846,11 @@ function shortestCourseOrder(station) {
     best = order
     shortest = total
   }
-  return best ? { order: best, savings: current - shortest } : null
+  return best ? { order: best, savings: current - shortest, currentDistance: current, proposedDistance: shortest } : null
+}
+
+function orderDistanceComparison(suggestion) {
+  return `직선 거리 합계 ${straightDistance(suggestion.currentDistance, '')} → ${straightDistance(suggestion.proposedDistance, '')}`
 }
 
 const undoShortestOrder = byId('undo-shortest-order')
@@ -1715,14 +1864,14 @@ byId('shortest-order').addEventListener('click', () => {
   courseOrder.dispatchEvent(new Event('change'))
   undoShortestOrder.value = previousOrder
   undoShortestOrder.hidden = false
-  byId('course-order-status').textContent = `추천 방문 순서를 적용했어요. ${courseOrder.selectedOptions[0].textContent}`
+  byId('course-order-status').textContent = `추천 방문 순서를 적용했어요. ${courseOrder.selectedOptions[0].textContent} · ${orderDistanceComparison(suggestion)}`
 })
 
 undoShortestOrder.addEventListener('click', () => {
   courseOrder.value = undoShortestOrder.value
   courseOrder.focus()
   courseOrder.dispatchEvent(new Event('change'))
-  byId('course-order-status').textContent = `이전 방문 순서로 돌아왔어요. ${courseOrder.selectedOptions[0].textContent}`
+  byId('course-order-status').textContent = `이전 방문 순서로 돌아왔어요. ${courseOrder.selectedOptions[0].textContent} · ${byId('course-distance').textContent}`
 })
 
 function focusSection(element, block = 'center') {
@@ -1738,6 +1887,18 @@ byId('open-course-directions').addEventListener('click', () => {
   focusSection(byId('course-walk-summary'))
 })
 byId('show-course-location').addEventListener('click', () => focusSection(byId('course-location-title'), 'start'))
+openPhotoCourse.addEventListener('click', () => {
+  if (!selected || byId('result').classList.contains('course-page')) return
+  const params = courseParams()
+  const url = new URL(viewingSharedCourse ? recoveryCourseUrl() : location.href)
+  if (!viewingSharedCourse) url.search = new URLSearchParams({ course: selected.id }).toString()
+  url.hash = ''
+  history.pushState(history.state, '', url)
+  setCoursePage(true)
+  courseMapDisclosure.open = false
+  renderCourse(selected, stationMapQuery(selected), params)
+  focusSection(byId('station-name'))
+})
 byId('back-to-course-list').addEventListener('click', () => focusSection(byId('show-course-location')))
 byId('open-preview-line').addEventListener('click', () => {
   const input = filterInputs.get(previewFor(selected)) ??
@@ -1820,6 +1981,7 @@ mapPlace.addEventListener('keydown', (event) => {
 
 function renderCourseMap(station) {
   closeMapPlace()
+  arrangeCourseStops()
   byId('omitted-course-actions').hidden = !omittedStops.size
   byId('restore-omitted').textContent = `뺀 분류 모두 다시 넣기 · ${omittedStops.size}개`
   byId('course-restore-status').hidden = true
@@ -1831,6 +1993,8 @@ function renderCourseMap(station) {
     card.querySelector('.course-card-step').textContent = index < 0 ? '' : String(index + 1)
   }
   const route = [[null, station], ...included.map((key) => [key, courseSelection.get(key)])]
+  const selectedPlaces = route.slice(1).flatMap(([, place]) => place ? [[place.name, place.address]] : [])
+  courseVisitCount.textContent = visitCountText(selectedPlaces)
   const pendingStops = included.filter((key) => !courseSelection.has(key))
   const pending = byId('course-pending')
   pending.hidden = !pendingStops.length
@@ -1854,7 +2018,7 @@ function renderCourseMap(station) {
     const info = document.createElement('span')
     info.className = 'course-overview-distance'
     info.textContent = place?.access === 'transit' ? '대중교통 이동'
-      : Number.isFinite(place?.meters) ? straightDistance(place.meters) : ''
+      : Number.isFinite(place?.meters) ? straightDistance(place.meters) : place ? '거리 미확인' : ''
     row.append(label, destination, info)
     const picker = byId('course').querySelector(`[data-category="${key}"] .candidate-picker`)
     if (picker && place) {
@@ -1884,6 +2048,10 @@ function renderCourseMap(station) {
     const orderLabel = suggestion.order.filter((key) => !omittedStops.has(key))
       .map((key) => categoryLabels.get(key)).join(' → ')
     shortestOrderButton.textContent = `${orderLabel} 순서 적용 · 직선 거리 ${straightDistance(suggestion.savings, '')} 단축`
+    const comparison = document.createElement('span')
+    comparison.className = 'course-order-comparison'
+    comparison.textContent = orderDistanceComparison(suggestion)
+    shortestOrderButton.append(comparison)
   }
   const locationButton = byId('show-course-location')
   locationButton.hidden = !showMap
@@ -1993,7 +2161,11 @@ function renderCourseMap(station) {
     const length = document.createElement('span')
     length.className = 'course-segment-distance'
     length.textContent = ` · ${straightDistance(segmentDistance)}`
-    item.append(directionsLink('walk', `${origin.name} → ${end.name} ↗`, end, origin), length)
+    const sameInformation = i > 1 && placeKey([start.name, start.address]) === placeKey([end.name, end.address])
+    const routeLabel = sameInformation
+      ? `${categoryLabels.get(route[i - 1][0])} → ${categoryLabels.get(route[i][0])} · ${end.name}`
+      : `${origin.name} → ${end.name}`
+    item.append(directionsLink('walk', `${routeLabel} ↗`, end, origin), length)
     walkLinks.push(item)
   }
 
@@ -2088,6 +2260,12 @@ const stationQuery = byId('station-query')
 const stationMatches = byId('station-matches')
 const stationSearchResults = byId('station-search-results')
 
+function focusStationResult(button) {
+  // The sticky status can wrap when text is enlarged or more digits are shown.
+  stationSearchResults.style.scrollPaddingTop = byId('station-search-status').offsetHeight + 'px'
+  button.focus()
+}
+
 function normalizeStationName(name) {
   return name.normalize('NFC').toLowerCase().replace(/[\s·]+/g, '')
 }
@@ -2113,8 +2291,8 @@ function renderStationMatches() {
   const withoutSuffix = query.replace(/역$/, '')
   const terms = withoutSuffix && withoutSuffix !== query ? [query, withoutSuffix] : [query]
   stationMatches.replaceChildren()
-  stationSearchResults.scrollTop = 0
   stationSearchResults.hidden = !query
+  stationSearchResults.scrollTop = 0
   byId('station-search-status').textContent = ''
   if (!query) return
   const drawCandidates = new Set(eligibleStations())
@@ -2150,14 +2328,8 @@ function renderStationMatches() {
         button.textContent += ` · 뽑기 후보 아님 (${drawExclusionReason(station)})`
       }
       button.addEventListener('click', () => {
-        stationQuery.value = ''
-        renderStationMatches()
-        if (station === selected && !byId('result').hidden) {
-          centerStation(station)
-          drawMap()
-          focusSection(byId('station-name'))
-          return
-        }
+        stationSearchResults.hidden = true
+        if (resumeCurrentCourse(station, true)) return
         selectStation(station, true)
       })
       item.append(button)
@@ -2170,9 +2342,10 @@ function renderStationMatches() {
       more.type = 'button'
       more.textContent = `검색 결과 더 보기 (${matches.length - rendered}개 남음)`
       more.addEventListener('click', () => {
-        row.remove()
         appendResults()
-        stationMatches.children[previous + batch.length].firstElementChild.focus()
+        // Keep focus inside search before removing its previously focused button.
+        focusStationResult(row.nextElementSibling.firstElementChild)
+        row.remove()
       })
       row.append(more)
       stationMatches.append(row)
@@ -2207,10 +2380,10 @@ stationSearch.addEventListener('keydown', (event) => {
   if (!buttons.length) return
   event.preventDefault()
   const current = buttons.indexOf(document.activeElement)
-  if (event.key === 'ArrowDown') buttons[Math.min(current + 1, buttons.length - 1)].focus()
-  else if (current > 0) buttons[current - 1].focus()
+  if (event.key === 'ArrowDown') focusStationResult(buttons[Math.min(current + 1, buttons.length - 1)])
+  else if (current > 0) focusStationResult(buttons[current - 1])
   else if (current === 0) stationQuery.focus()
-  else buttons.at(-1).focus()
+  else focusStationResult(buttons.at(-1))
 })
 
 let composingStationQuery = false
@@ -2281,10 +2454,11 @@ function refreshDrawCourseNotice(counts = courseCategories.map(([key, label]) =>
     const savedSettings = distanceLabel ? `저장한 설정(후보 거리 ${distanceLabel})` : '이 기기에 저장한 설정'
     if (!nearbyOnly) coverage.textContent = `기본 후보 · ${coverage.textContent}`
     savedCourseNotice.textContent = `코스를 열면 ${savedSettings}이 적용돼요.`
-    const names = savedPlaceNames(params)
+    const places = savedPlaces(params)
+    const names = places.map(([name]) => name)
     const savedPreview = document.createElement('span')
     savedPreview.className = 'draw-saved-preview'
-    savedPreview.textContent = names.length ? `저장한 장소 ${names.length}곳 · ${names.join(' → ')}` : '저장한 장소 없음'
+    savedPreview.textContent = names.length ? `${visitCountText(places, '저장한 장소', '저장한 계획')} · ${names.join(' → ')}` : '저장한 장소 없음'
     savedCourseNotice.append(' ', savedPreview)
   }
   const preview = byId('draw-places')
@@ -2299,11 +2473,13 @@ function refreshDrawCourseNotice(counts = courseCategories.map(([key, label]) =>
       const name = document.createElement('strong')
       name.textContent = candidate[0]
       item.append(category, name)
-      if (candidate[8] === 'transit') {
-        const access = document.createElement('small')
-        access.textContent = candidate[2].includes('셔틀') ? '셔틀 이동' : '대중교통 이동'
-        item.append(access)
-      }
+      const detail = document.createElement('small')
+      detail.className = 'draw-place-detail'
+      const access = candidate[8] === 'transit'
+        ? candidate[2].includes('셔틀') ? '셔틀 이동' : '대중교통 이동'
+        : candidate[3] === undefined ? '거리 미확인' : '역에서 ' + straightDistance(candidate[3])
+      detail.textContent = [candidate[2], access].filter(Boolean).join(' · ')
+      item.append(detail)
       preview.append(item)
     }
   }
@@ -2607,7 +2783,20 @@ byId('open-local-course').addEventListener('click', () => {
 })
 
 byId('open-updated-course').addEventListener('click', () => {
-  if (selected && !viewingSharedCourse) selectStation(selected, true)
+  if (!selected || viewingSharedCourse) return
+  // Read before clearing this screen's pending form, then reuse that successful read.
+  const latest = readDraft(selected.id)
+  if (!draftReadFailed) selectStation(selected, true, true, null, false, latest)
+})
+
+byId('replace-updated-course')?.addEventListener('click', () => {
+  if (!selected || viewingSharedCourse) return
+  clearShareFeedback()
+  if (saveDraft(selected, true, false, true)) {
+    byId('share-status').textContent = byId('storage-recovery').hidden
+      ? '현재 화면으로 저장본을 바꿨어요.' : '현재 화면은 저장했지만 최근 저장 목록을 갱신하지 못했어요.'
+    focusSection(byId('share-status'))
+  }
 })
 
 byId('save-shared-course').addEventListener('click', () => {
@@ -2723,16 +2912,19 @@ function courseText({ includeCourseLink = true } = {}) {
   const heading = byId('station-name').textContent
   const queryPrefix = stationMapQuery(selected)
   const lineNames = selected.lines.map((id) => lines.get(id).name).join(', ')
-  const header = [`${heading} 데이트 코스`, `노선 ${lineNames}`, `역 위치 ${naverSearchUrl(queryPrefix)}`]
-  if (selected.lines.includes('자기부상철도')) header.push('자기부상열차 운행 안내', maglevGuideUrl)
+  const header = [`${heading} 데이트 코스`, `노선 ${lineNames}`]
+  const mapLinks = [`역 위치 ${naverSearchUrl(queryPrefix)}`]
+  if (selected.lines.includes('자기부상철도')) mapLinks.push('자기부상열차 운행 안내\n' + maglevGuideUrl)
   if (courseRadius.value) header.push(`후보 거리 ${courseRadius.selectedOptions[0].textContent}`)
   const courseDistance = byId('course-distance')
   if (!courseDistance.hidden) header.push(courseDistance.textContent)
   else if (courseSelection.size) header.push('직선 거리를 계산할 수 있는 구간이 없어요.')
   const activeStops = visitOrder().filter((key) => !omittedStops.has(key))
   const pendingStops = activeStops.length - courseSelection.size
-  if (pendingStops) header.push(`선택한 장소 ${courseSelection.size}곳 · 후보 없는 항목 ${pendingStops}개`)
   const selectedStops = [...courseSelection.values()]
+  const places = selectedStops.map((stop) => [stop.name, stop.address])
+  if (pendingStops) header.push(`${visitCountText(places, '선택한 장소', '선택한 방문')} · 후보 없는 항목 ${pendingStops}개`)
+  else if (hasRepeatedPlaces(places)) header.push(visitCountText(places))
   const transitStops = selectedStops.filter((stop) => stop.access === 'transit').length
   if (transitStops) header.push(`대중교통으로 이동할 장소 ${transitStops}곳`)
   const unmeasuredStops = selectedStops.filter((stop) => stop.access !== 'transit' && stop.meters === undefined).length
@@ -2750,9 +2942,11 @@ function courseText({ includeCourseLink = true } = {}) {
       const label = number + stop.category + ' · ' + stop.name
       const distance = stop.access === 'transit' ? '대중교통 이동'
         : stop.meters === undefined ? '거리 미확인' : '역에서 ' + straightDistance(stop.meters)
-      const mapLabel = stop.mapSearch ? '출발점 지도' : ''
+      const mapLabel = stop.mapSearch ? '출발점 지도' : '지도'
       const guide = stop.guideUrl ? [stop.name + ' 공식 방문 안내', stop.guideUrl] : []
-      text.push([label, stop.description, stop.address, distance, mapLabel, stop.url, ...guide].filter(Boolean).join('\n'))
+      text.push([label, stop.description, stop.address, distance].filter(Boolean).join('\n'))
+      const mapReference = number + stop.category + ' · ' + mapLabel
+      mapLinks.push([mapReference + (stop.mapSearch ? '\n' : ' ') + stop.url, ...guide].join('\n'))
     } else {
       const [, category, query] = courseCategories.find(([categoryKey]) => categoryKey === key)
       const distanceNote = courseRadius.value && courseCandidates(selected, key).length
@@ -2761,10 +2955,11 @@ function courseText({ includeCourseLink = true } = {}) {
       text.push([
         number + category + ' · 네이버 지도에서 주변 검색',
         distanceNote,
-        naverSearchUrl(queryPrefix + ' ' + query),
       ].filter(Boolean).join('\n'))
+      mapLinks.push(number + category + ' · 주변 검색 ' + naverSearchUrl(queryPrefix + ' ' + query))
     }
   }
+  text.push('지도·방문 안내\n' + mapLinks.join('\n'))
   if (includeCourseLink) {
     const openCourseLabel = byId('share-local-note').hidden ? '코스 열기' : '코스 열기 (원래 기기에서만)'
     text.push(openCourseLabel + '\n' + sharedCourseUrl())
@@ -2795,6 +2990,8 @@ byId('select-manual-copy').addEventListener('click', () => {
   const field = byId('manual-copy-value')
   field.focus()
   field.select()
+  field.scrollTop = 0
+  field.scrollLeft = 0
 })
 byId('manual-copy').addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return
@@ -2821,11 +3018,16 @@ async function copyResult(value, label, trigger) {
     byId('manual-copy').hidden = false
     field.focus()
     field.select()
+    field.scrollTop = 0
+    field.scrollLeft = 0
   }
 }
 
 for (const id of ['open-settings', 'course-open-settings']) {
-  byId(id).addEventListener('click', () => drawSettings.showModal())
+  byId(id).addEventListener('click', (event) => {
+    event.currentTarget.focus({ preventScroll: true })
+    drawSettings.showModal()
+  })
 }
 
 byId('show-all').addEventListener('click', () => setAll(true))
@@ -2864,6 +3066,7 @@ byId('open-saved-courses').addEventListener('click', () => {
   if (saved.hidden) return
   if (byId('draw-page').hidden) returnToDraw()
   saved.open = true
+  saved.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
   focusSection(saved.querySelector('summary'))
 })
 function fitMapArea(stationList) {
@@ -2975,6 +3178,23 @@ new ResizeObserver(([entry]) => {
   if (fitted) fitNetwork()
   drawMap()
 }).observe(map)
+
+const mapTools = document.querySelector('.map-tools')
+const mapTitle = document.querySelector('.map-title')
+function arrangeMapTools() {
+  const panel = map.parentElement.getBoundingClientRect()
+  if (!panel.height) return
+  const titleBottom = mapTitle.getBoundingClientRect().bottom - panel.top
+  const toolsHeight = mapTools.getBoundingClientRect().height
+  const fitsBelowTitle = titleBottom + toolsHeight + 12 <= panel.height
+  const leavesMapCenter = toolsHeight + 24 <= panel.height / 2
+  mapTools.classList.toggle('map-tools-flow', !fitsBelowTitle || !leavesMapCenter)
+}
+if (mapTools && mapTitle) {
+  const mapToolsObserver = new ResizeObserver(arrangeMapTools)
+  for (const element of [map, mapTitle, mapTools]) mapToolsObserver.observe(element)
+  arrangeMapTools()
+}
 restoreDrawPreferences()
 renderSavedCourses()
 refreshFilters()
@@ -2984,8 +3204,12 @@ function setCoursePage(open) {
   if (!open) renderNaverCourseMap(null)
   byId('draw-page').hidden = open
   byId('result').classList.toggle('course-page', open)
+  openPhotoCourse.hidden = open
   byId('station-name').setAttribute('aria-level', open ? '1' : '2')
   byId('back-to-draw').parentElement.hidden = !open
+  const editor = byId('course-settings')
+  byId(open ? 'course-overview' : 'manual-copy').after(editor)
+  editor.querySelector('summary').textContent = open ? '거리·순서 편집 닫기' : '이 코스 편집'
 }
 
 function returnToDraw() {
@@ -3018,9 +3242,15 @@ function restorePage(initial = false) {
   const localId = params.get('course')
   const stationId = localId ?? params.get('station')
   const linkedStation = stations.get(stationId)
-  setCoursePage(Boolean(linkedStation && (localId || params.get('view') === 'course')))
+  const coursePage = Boolean(linkedStation && (localId || params.get('view') === 'course'))
+  const displayChanged = coursePage !== byId('result').classList.contains('course-page')
+  setCoursePage(coursePage)
   if (linkedStation) {
-    selectStation(linkedStation, true, !initial, localId ? null : params)
+    const origin = history.state?.sharedCourseOrigin
+    // A display-only history step keeps the current edit's temporary fields, never another course's.
+    const sameSharedEdit = !initial && displayChanged && !localId && viewingSharedCourse && linkedStation === selected &&
+      origin?.station === linkedStation.id && origin.course === openedSharedCourse
+    selectStation(linkedStation, true, !initial, localId ? null : params, false, undefined, sameSharedEdit)
     return
   }
   byId('invalid-course-link').hidden = stationId === null
@@ -3030,6 +3260,15 @@ function restorePage(initial = false) {
   } else {
     byId('result').hidden = true
     document.title = appTitle
+    if (stationId === null) {
+      const target = byId('draw').disabled ? byId('open-settings') : byId('draw')
+      target.focus({ preventScroll: true })
+      requestAnimationFrame(() => {
+        if (byId('result').hidden && document.activeElement === target) {
+          target.scrollIntoView({ block: 'center', behavior: 'instant' })
+        }
+      })
+    }
   }
 }
 
