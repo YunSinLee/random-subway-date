@@ -1014,13 +1014,18 @@ function mapProviderLinks(label, { query, placeId }, caption = '') {
     group.append(title)
   }
   const encoded = encodeURIComponent(query.toWellFormed())
-  for (const [provider, url] of [
-    ['네이버 지도', placeId ? naverPlaceUrl(placeId) : naverSearchUrl(query)],
-    ['카카오맵', 'https://map.kakao.com/link/search/' + encoded],
-    ['Google 지도', 'https://www.google.com/maps/search/?api=1&query=' + encoded],
+  for (const [provider, iconFile, url] of [
+    ['네이버 지도', 'naver-map.png', placeId ? naverPlaceUrl(placeId) : naverSearchUrl(query)],
+    ['카카오맵', 'kakao-map.png', 'https://map.kakao.com/link/search/' + encoded],
+    ['Google 지도', 'google-maps.jpg', 'https://www.google.com/maps/search/?api=1&query=' + encoded],
   ]) {
     const link = externalLink(provider, url)
     link.setAttribute('aria-label', label + ' ' + provider + '에서 보기')
+    const icon = document.createElement('img')
+    icon.src = './assets/map-icons/' + iconFile
+    icon.alt = ''
+    icon.width = icon.height = 24
+    link.prepend(icon)
     group.append(link)
   }
   return group

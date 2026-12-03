@@ -1090,9 +1090,7 @@ body:has(#draw-page[hidden]) .topbar-nav a { display:none; }
   color: var(--card-accent, var(--green)); font-size: 12px; font-weight: 650;
   text-decoration: none; white-space: nowrap;
 }
-.map-links > a::before {
-  content: ''; width: 16px; height: 16px; background: url('./assets/map-fold.svg') center / contain no-repeat;
-}
+.map-links img { flex: none; object-fit: contain; }
 .map-links > a:hover { background: #eef0e6; text-decoration: underline; }
 @media (pointer: coarse) {
   .map-links > a, #map-place-actions .map-links > a { min-height: 44px; }

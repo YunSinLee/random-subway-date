@@ -111,6 +111,11 @@ async function checkRepeatedPlacePlan(browser) {
 async function checkMapLinks(group, query, naverUrl = 'https://map.naver.com/p/search/' + encodeURIComponent(query)) {
   const links = group.getByRole('link')
   assert.deepEqual(await links.allTextContents(), ['네이버 지도', '카카오맵', 'Google 지도'])
+  const icons = await links.locator('img').evaluateAll(images => Promise.all(images.map(async image => {
+    await image.decode()
+    return [new URL(image.src).pathname.split('/').pop(), image.naturalWidth, image.naturalHeight, image.alt]
+  })))
+  assert.deepEqual(icons, [['naver-map.png', 240, 240, ''], ['kakao-map.png', 600, 600, ''], ['google-maps.jpg', 240, 240, '']])
   assert.equal(await links.nth(0).getAttribute('href'), naverUrl)
   const kakao = new URL(await links.nth(1).getAttribute('href'))
   assert.equal(kakao.origin, 'https://map.kakao.com')
