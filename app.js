@@ -1005,7 +1005,7 @@ function naverPlaceUrl(placeId) {
   return 'https://map.naver.com/p/entry/place/' + placeId
 }
 
-function mapProviderLinks(label, { query, placeId }, caption = '') {
+function mapProviderLinks(label, { query, placeId, kakaoPlaceId }, caption = '') {
   const group = document.createElement('span')
   group.className = 'map-links'
   if (caption) {
@@ -1016,7 +1016,7 @@ function mapProviderLinks(label, { query, placeId }, caption = '') {
   const encoded = encodeURIComponent(query.toWellFormed())
   for (const [provider, iconFile, url] of [
     ['네이버 지도', 'naver-map.png', placeId ? naverPlaceUrl(placeId) : naverSearchUrl(query)],
-    ['카카오맵', 'kakao-map.png', 'https://map.kakao.com/link/search/' + encoded],
+    ['카카오맵', 'kakao-map.png', kakaoPlaceId ? 'https://map.kakao.com/link/map/' + kakaoPlaceId : 'https://map.kakao.com/link/search/' + encoded],
     ['Google 지도', 'google-maps.jpg', 'https://www.google.com/maps/search/?api=1&query=' + encoded],
   ]) {
     const link = externalLink(provider, url)
@@ -1040,6 +1040,10 @@ function placeKey([name, address]) {
 }
 
 const venuePhotos = new Map(placePhotos.map((photo) => [placeKey([photo.name, photo.address]), photo]))
+// Kakao's name + address search misses this park even with its listed lot number (328).
+const kakaoPlaceIds = new Map([
+  [placeKey(['랜드마크시티 3호 근린공원', '인천광역시 연수구 송도동 326']), '1783097407'],
+])
 
 function showCourseCardPhoto(art, candidate) {
   art.replaceChildren()
@@ -1064,7 +1068,12 @@ function candidateMapTarget(candidate, stationQuery) {
   const [name, address, , , , , mapSearch] = candidate
   // A trail's named starting point can differ from the photographed venue.
   if (mapSearch) return { query: mapSearch }
-  return { query: name + ' ' + (address || stationQuery), placeId: venuePhotos.get(placeKey(candidate))?.placeId }
+  const key = placeKey(candidate)
+  return {
+    query: name + ' ' + (address || stationQuery),
+    placeId: venuePhotos.get(key)?.placeId,
+    kakaoPlaceId: kakaoPlaceIds.get(key),
+  }
 }
 
 function straightDistance(meters, prefix = '직선') {
@@ -2651,7 +2660,7 @@ function refreshDrawCourseNotice(counts = courseCategories.map(([key, label]) =>
   const savedCourseNotice = byId('draw-saved-course')
   const draft = editedCourseIds()?.includes(drawResult.id) ? readDraft(drawResult.id) : null
   savedCourseNotice.hidden = !draft
-  byId('open-draw-result-label').textContent = savedCourseNotice.hidden ? '확인하기' : '저장한 코스 확인하기'
+  byId('open-draw-result-label').textContent = savedCourseNotice.hidden ? '이 역으로 코스 보기' : '저장한 코스 확인하기'
   const resultDescription = ['draw-station', 'draw-line', 'draw-coverage']
   if (!savedCourseNotice.hidden) resultDescription.push(savedCourseNotice.id)
   resultDescription.push('draw-confirm-hint')

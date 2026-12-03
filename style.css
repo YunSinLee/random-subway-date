@@ -1041,7 +1041,13 @@ footer { padding: 15px 0 23px; }
   #draw-coverage, .draw-remaining { font-size: 12px; line-height: 17px; }
   #draw-remaining, #draw-origin { text-align: start; }
 }
-/* Short screens: drop the machine frame and keep both actions pinned to the bottom. */
+.draw-reveal.landed .ticket-secondary { display: none; }
+@media (max-width: 600px) and (min-height: 481px) and (max-height: 640px) {
+  .draw-reveal .ticket-header { min-height: 44px; }
+  .draw-reveal .slot-screen { gap: 8px; padding-top: 8px; }
+  .draw-reveal .slot-machine { row-gap: 8px; }
+}
+/* Short screens: drop the machine frame and keep the actions in reach. */
 @media (max-height: 480px) {
   .draw-reveal { scroll-padding-bottom: 110px; }
   .draw-reveal .ticket-header { min-height: 44px; border: 0; }
@@ -1058,8 +1064,8 @@ footer { padding: 15px 0 23px; }
   .draw-reveal .slot-lever { left: auto; right: 5px; top: 0; height: 72px; }
   .draw-reveal .lever-scene { --lever-scale: .74; }
   .draw-reveal :is(.slot-screen, .draw-reveal) .primary { min-height: 44px; padding-block: 8px; filter: none; }
-  .ticket-actions { order: 1; position: sticky; bottom: 0; z-index: 1; padding: 8px 0; gap: 2px; background: var(--paper); }
-  .draw-reveal.landed .ticket-secondary { display: none; }
+  .draw-reveal:not(.landed) .ticket-actions { order: 1; }
+  .ticket-actions { position: sticky; bottom: 0; z-index: 1; padding: 8px 0; gap: 2px; background: var(--paper); }
   #draw-map-search a, .recent-draws button { scroll-margin-block-start: 8px; }
 }
 

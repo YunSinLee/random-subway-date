@@ -479,6 +479,9 @@ async function checkCandidateComparison(browser) {
       assert.ok(Math.abs(await summary.evaluate(n => n.getBoundingClientRect().top - n.closest('.course-stop').getBoundingClientRect().top) - position) < 1,
         'Candidate entry stays anchored to its card when photos appear/disappear')
     }
+    await page.goto(new URL('?course=9259', home).href)
+    const parkMap = card.getByRole('link', { name: '랜드마크시티 3호 근린공원 카카오맵에서 보기', exact: true })
+    assert.equal(await parkMap.getAttribute('href'), 'https://map.kakao.com/link/map/1783097407')
     await page.goto(new URL('?course=1958', home).href)
     const food = page.locator('[data-category="food"]')
     const compare = food.locator('.candidate-picker')
@@ -1097,7 +1100,7 @@ async function main() {
     assert.equal(previewDetails.length, 3)
     assert.ok(previewDetails.every((text) => /역에서 직선|거리 미확인|대중교통 이동|셔틀 이동/.test(text)))
     assert.equal(await dialog.locator('#open-draw-result').getAttribute('aria-describedby'), 'draw-station draw-line draw-coverage draw-confirm-hint')
-    await dialog.locator('#open-draw-result').press('Enter')
+    await dialog.getByRole('button', { name: '이 역으로 코스 보기', exact: true }).press('Enter')
     await page.locator('#result').waitFor()
     assert.equal(await page.locator('#station-name').innerText(), drawnName)
     await checkMapLinks(page.locator('#place-links .map-links'), stationQuery)
@@ -1146,7 +1149,7 @@ async function main() {
     assert.match(await dialog.locator('#draw-saved-course').innerText(), /후보 거리 직선 800m 이내/)
     assert.match(await dialog.locator('#draw-saved-course .draw-saved-preview').innerText(), /^저장한 장소 3곳 · .+ → .+ → .+/)
     assert.equal(await dialog.locator('.draw-saved-preview').innerText(), `저장한 장소 3곳 · ${savedNames.join(' → ')}`)
-    await dialog.locator('#open-draw-result').click()
+    await dialog.getByRole('button', { name: '저장한 코스 확인하기', exact: true }).click()
     assert.equal(await page.getByLabel('후보 거리').inputValue(), '800')
     assert.equal(await page.getByLabel('방문 순서').inputValue(), 'cafe,food,activity')
 
@@ -1754,8 +1757,14 @@ async function main() {
     assert.match(await drawPage.locator('#draw-remaining').innerText(), /다음 뽑기에서 역마다 1\/1$/)
     assert.ok(await drawPage.getByRole('button', { name: '손잡이 당겨 남은 역 뽑기' }).isVisible())
     assert.equal(await drawPage.locator('#redraw').getAttribute('aria-describedby'), 'draw-remaining redraw-hint')
-    await drawPage.setViewportSize({ width: 280, height: 240 })
     const openCourse = drawPage.locator('#open-draw-result')
+    await drawPage.setViewportSize({ width: 320, height: 568 })
+    await drawPage.locator('#draw-reveal').evaluate(dialog => { dialog.scrollTop = 0 })
+    const firstScreen = await openCourse.boundingBox()
+    const maps = await drawPage.locator('#draw-map-search').boundingBox()
+    assert.ok(firstScreen.y >= 0 && firstScreen.y + firstScreen.height <= 568)
+    assert.ok(firstScreen.y + firstScreen.height <= maps.y)
+    await drawPage.setViewportSize({ width: 280, height: 240 })
     const dialogBounds = await drawPage.locator('#draw-reveal').boundingBox()
     const courseBounds = await openCourse.boundingBox()
     const redrawBounds = await drawPage.locator('#redraw').boundingBox()
@@ -1767,18 +1776,18 @@ async function main() {
     await drawPage.keyboard.press('Tab')
     assert.equal(await drawPage.locator(':focus').getAttribute('id'), 'redraw')
     await drawPage.keyboard.press('Tab')
-    const resultMapLink = drawPage.locator('#draw-map-search a').first()
-    assert.ok(await resultMapLink.evaluate((link) => {
-      const bounds = link.getBoundingClientRect()
-      const actions = document.querySelector('#draw-reveal .ticket-actions').getBoundingClientRect()
-      return link === document.activeElement && bounds.height >= 44 && bounds.bottom <= actions.top
-    }))
+    assert.equal(await drawPage.locator(':focus').getAttribute('id'), 'open-draw-result')
+    for (const provider of ['네이버 지도', '카카오맵', 'Google 지도']) {
+      await drawPage.keyboard.press('Tab')
+      const link = drawPage.locator(':focus')
+      assert.equal(await link.textContent(), provider)
+      assert.ok(await link.evaluate(node => {
+        const bounds = node.getBoundingClientRect()
+        return bounds.height >= 44 && node.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2))
+      }))
+    }
     const penultimateWinner = await drawPage.locator('#draw-station').innerText()
     await openCourse.focus()
-    for (const provider of ['Google 지도', '카카오맵', '네이버 지도']) {
-      await drawPage.keyboard.press('Shift+Tab')
-      assert.equal(await drawPage.locator(':focus').textContent(), provider)
-    }
     await drawPage.keyboard.press('Shift+Tab')
     assert.equal(await drawPage.locator(':focus').getAttribute('id'), 'redraw')
     await drawPage.keyboard.press('Enter')
