@@ -97,7 +97,7 @@ async function checkDetails(page, key, closeWithEscape) {
         await page.locator('[data-map-stop="food"]').click()
         const picker = page.locator('[data-category="food"] .candidate-picker')
         await picker.locator('summary').click()
-        await picker.locator('li button').nth(index).click()
+        await picker.locator('li button').filter({ has: page.locator('strong', { hasText: mapped ? '첫 장소' : '좌표 없는 후보' }) }).click()
         const back = page.getByRole('button', { name: mapped ? '바꾼 장소 지도에서 확인' : '지도 미표시 이유 확인', exact: true })
         await back.click()
         if (mapped) {
