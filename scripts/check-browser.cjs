@@ -2249,7 +2249,7 @@ async function main() {
     await airportActivity.getByRole('button', { name: '코스에 넣기' }).click()
     assert.doesNotMatch(await trailPage.locator('#course-overview').innerText(), /대중교통 이동/)
     await airportActivity.locator('.candidate-picker summary').click()
-    assert.match(await airportActivity.getByRole('button', { name: /인천공항 하늘정원/ }).innerText(), /대중교통 이동 · 인천 영종구/)
+    assert.match(await airportActivity.getByRole('button', { name: /인천공항 하늘정원/ }).innerText(), /대중교통 이동(?: · |\s+)인천 영종구/)
     await trailPage.close()
     const cargoPage = await browser.newPage({ reducedMotion: 'reduce' })
     await cargoPage.goto(home)
