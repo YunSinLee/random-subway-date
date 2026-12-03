@@ -67,7 +67,7 @@ let moved = false
 const mapTouches = new Map()
 let pinch = null
 let drawing = false
-let drawTimer = null
+let drawAnimation = null
 let drawResult = null
 let drawTrigger = null
 let drawOrigin = null
@@ -361,6 +361,25 @@ function refreshDrawPool() {
     label.classList.toggle('line-without-complete-course', matching === 0)
   }
   const count = pool.length
+  if (byId('scope-summary')) {
+    const selectedLines = [...lines.values()].filter((line) => enabled.has(line.id))
+    byId('scope-summary').textContent = enabled.size === lines.size ? '전체 노선' : `선택한 노선 ${enabled.size}개`
+    byId('scope-count').textContent = `후보 역 ${count}곳`
+    byId('machine-count').textContent = `${count} STATIONS`
+    byId('topbar-caption').textContent = `${enabled.size}개 노선 · ${count}개 역`
+    const tags = byId('scope-tags')
+    tags.replaceChildren(...selectedLines.slice(0, 4).map((line) => {
+      const item = document.createElement('li')
+      item.textContent = line.name
+      item.style.setProperty('--line', line.color)
+      return item
+    }))
+    if (selectedLines.length > 4) {
+      const more = document.createElement('li')
+      more.textContent = `+${selectedLines.length - 4}`
+      tags.append(more)
+    }
+  }
   const preview = lines.get(previewFor(selected))
   const previewNotice = byId('station-line-preview')
   const excludedByPlaces = selected && !preview && !pool.includes(selected)
@@ -1596,7 +1615,7 @@ function renderCourse(station, queryPrefix, sharedCourse) {
           })
           header.append(heading, close)
           comparison.append(header)
-          comparison.addEventListener('close', () => { picker.open = false })
+          comparison.addEventListener('close', () => { if (!comparison.open) picker.open = false })
           picker.append(comparison)
         }
         comparisonBody.append(keyboardHint, options)
@@ -2477,18 +2496,116 @@ stationSearch.addEventListener('submit', (event) => {
 
 const reveal = byId('draw-reveal')
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
+const leverCancels = []
+const leverVisualResets = []
+for (const lever of [byId('draw'), byId('redraw')]) {
+  const scene = lever.querySelector('.lever-scene')
+  if (!scene) continue
+  let pointer = null
+  let allowClick = true
+  let accepted = null
+  let animation = null
+  function resetVisual() {
+    if (animation) { animation.cancel(); animation = null }
+    scene.style.removeProperty('--lever-pull')
+  }
+  function animateLever(q, pull, duration = 180) {
+    resetVisual()
+    if (motionPreference.matches || typeof scene.animate !== 'function' || typeof CSS.registerProperty !== 'function') return
+    const frames = pull
+      ? [{ '--lever-pull': q }, { '--lever-pull': 0 }]
+      : [{ '--lever-pull': q, offset: 0, easing: 'cubic-bezier(.2,.65,.35,1)' }, { '--lever-pull': 1, offset: 100 / 280, easing: 'cubic-bezier(.2,.65,.35,1)' }, { '--lever-pull': 0, offset: 1 }]
+    animation = scene.animate(frames, { duration: pull ? duration : 280, easing: pull ? 'cubic-bezier(.2,.65,.35,1)' : 'linear' })
+    animation.onfinish = () => { animation = null; scene.style.removeProperty('--lever-pull') }
+  }
+  function cancel() {
+    if (pointer) {
+      const id = pointer.id
+      pointer = null
+      allowClick = false
+      if (lever.hasPointerCapture(id)) lever.releasePointerCapture(id)
+    }
+    accepted = null
+    resetVisual()
+  }
+  leverCancels.push(cancel)
+  leverVisualResets.push(resetVisual)
+  lever.addEventListener('pointerdown', (event) => {
+    if (lever.disabled || !event.isPrimary || event.button !== 0) return
+    resetVisual()
+    accepted = null
+    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY }
+    allowClick = true
+    lever.setPointerCapture(event.pointerId)
+  })
+  lever.addEventListener('pointermove', (event) => {
+    if (!pointer || pointer.id !== event.pointerId) return
+    if (!motionPreference.matches && typeof scene.animate === 'function' && typeof CSS.registerProperty === 'function') scene.style.setProperty('--lever-pull', Math.max(0, Math.min(1, (event.clientY - pointer.y) / 20)))
+  })
+  lever.addEventListener('pointerup', (event) => {
+    if (!pointer || pointer.id !== event.pointerId) return
+    const x = event.clientX - pointer.x
+    const y = event.clientY - pointer.y
+    const tap = Math.hypot(x, y) <= 6
+    const pull = y >= 12 && y > Math.abs(x)
+    const q = Math.max(0, Math.min(1, y / 20))
+    allowClick = tap || pull
+    accepted = allowClick ? { q, pull } : null
+    pointer = null
+    if (lever.disabled) { allowClick = false; accepted = null; resetVisual() }
+    else if (!allowClick) animateLever(q, true, 140)
+    else if (event.pointerType === 'touch' && pull && !tap) {
+      allowClick = false
+      lever.click()
+    }
+  })
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    lever.addEventListener(type, (event) => {
+      if (pointer && pointer.id === event.pointerId) {
+        const q = Number(getComputedStyle(scene).getPropertyValue('--lever-pull')) || 0
+        cancel()
+        animateLever(q, true, 140)
+      }
+    })
+  }
+  lever.addEventListener('click', (event) => {
+    if (event.detail && !allowClick) { event.stopImmediatePropagation(); return }
+    const input = accepted ?? { q: 0, pull: false }
+    accepted = null
+    if (lever.id === 'draw') drawStation(null, lever)
+    else {
+      drawing = false
+      byId('dismiss-draw').focus()
+      drawStation(recentDraws[0])
+    }
+    if (reveal.open && drawResult && !motionPreference.matches) {
+      byId('redraw').dispatchEvent(new CustomEvent('lever-feedback', { detail: input }))
+    }
+  }, true)
+  lever.addEventListener('lever-feedback', (event) => animateLever(event.detail.q, event.detail.pull))
+}
+function cancelLevers() { leverCancels.forEach((cancel) => cancel()) }
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') cancelLevers()
+})
 motionPreference.addEventListener('change', (event) => {
+  leverVisualResets.forEach((reset) => reset())
   if (event.matches) revealResult()
 })
+
 
 function drawLine(station) {
   return lines.get(station.lines.find((id) => enabled.has(id)))
 }
 
-function showTicket(station, preview = false) {
+function showTicket(station) {
   const line = drawLine(station)
-  if (!preview) reveal.style.setProperty('--draw-color', line.color)
-  byId('draw-station').textContent = stationDisplayName(station)
+  const name = stationDisplayName(station)
+  byId('draw-station').textContent = name
+  byId('draw-station').style.setProperty('--chars', [...name].length)
+  const neighbors = line.edges.flatMap(([a, b]) => a === station.id ? [b] : b === station.id ? [a] : [])
+  byId('draw-prev').textContent = stations.get(neighbors[0]) ? stationDisplayName(stations.get(neighbors[0])) : ''
+  byId('draw-next').textContent = stations.get(neighbors[1]) ? stationDisplayName(stations.get(neighbors[1])) : ''
   byId('draw-line').textContent = line.name
 }
 
@@ -2523,9 +2640,10 @@ function refreshDrawCourseNotice(counts = courseCategories.map(([key, label]) =>
   const savedCourseNotice = byId('draw-saved-course')
   const draft = editedCourseIds()?.includes(drawResult.id) ? readDraft(drawResult.id) : null
   savedCourseNotice.hidden = !draft
-  byId('open-draw-result-label').textContent = savedCourseNotice.hidden ? '코스 보기' : '저장한 코스 보기'
+  byId('open-draw-result-label').textContent = savedCourseNotice.hidden ? '확인하기' : '저장한 코스 확인하기'
   const resultDescription = ['draw-station', 'draw-line', 'draw-coverage']
   if (!savedCourseNotice.hidden) resultDescription.push(savedCourseNotice.id)
+  resultDescription.push('draw-confirm-hint')
   byId('open-draw-result').setAttribute('aria-describedby', resultDescription.join(' '))
   if (draft) {
     const params = new URLSearchParams(draft.course)
@@ -2565,7 +2683,7 @@ function refreshDrawCourseNotice(counts = courseCategories.map(([key, label]) =>
   }
   preview.hidden = !preview.childElementCount
   byId('draw-announcement').textContent = [
-    `${byId('draw-status').textContent}은 ${stationDisplayName(drawResult)}입니다.`,
+    `${reveal.dataset.history === 'true' ? '이전에 뽑은 역' : '오늘 내릴 역'}은 ${stationDisplayName(drawResult)}입니다.`,
     byId('draw-line').textContent,
     coverage.textContent,
     preview.hidden ? '' : [...preview.children].map((item) => [...item.children].map((part) => part.textContent).join(' ')).join(', '),
@@ -2576,6 +2694,8 @@ function refreshDrawCourseNotice(counts = courseCategories.map(([key, label]) =>
 }
 
 function showWinner(fromHistory = false) {
+  reveal.dataset.history = String(fromHistory)
+  reveal.style.setProperty('--draw-color', drawLine(drawResult).color)
   showTicket(drawResult)
   byId('draw-station').removeAttribute('aria-hidden')
   byId('draw-line').removeAttribute('aria-hidden')
@@ -2604,16 +2724,19 @@ function showWinner(fromHistory = false) {
       lineLabel.append(row)
     }
   }
-  byId('draw-status').textContent = fromHistory ? '이전에 뽑은 역' : '오늘 내릴 역'
+  byId('draw-status').children[0].textContent = fromHistory ? '이전에 뽑은 역은' : '오늘 내릴 역은'
+  byId('draw-status').children[1].textContent = stationDisplayName(drawResult) + '!'
+  byId('draw-lead').textContent = '이 역에서 둘만의 데이트를 시작해 보세요.'
+  byId('draw-caption').textContent = '사진과 거리를 비교해 둘이 갈 곳을 골라요.'
   reveal.classList.add('landed')
   byId('open-draw-result').disabled = false
   const eligible = eligibleStations().filter((station) => station !== drawOrigin)
   const redraw = byId('redraw')
-  redraw.hidden = eligible.length < 2
+  redraw.hidden = false
+  redraw.disabled = eligible.length < 2
   const remaining = eligible.filter((station) => !drawnStations.has(station)).length
-  redraw.textContent = '다시 뽑기'
-  if (remaining === 1) redraw.textContent = '남은 역 뽑기'
-  if (!remaining) redraw.textContent = '새로 한 바퀴 뽑기'
+  const redrawLabel = remaining === 1 ? '남은 역 뽑기' : !remaining ? '새로 한 바퀴 뽑기' : '다시 뽑기'
+  redraw.setAttribute('aria-label', '손잡이 당겨 ' + redrawLabel)
   const drawRemaining = byId('draw-remaining')
   const nextRoundCount = eligible.length - 1
   const previousStation = recentDraws[0]
@@ -2663,15 +2786,23 @@ function showWinner(fromHistory = false) {
   history.hidden = !history.childElementCount
 }
 
+function clearDrawMotion() {
+  if (drawAnimation) {
+    drawAnimation.onfinish = null
+    drawAnimation.cancel()
+    drawAnimation = null
+  }
+  byId('draw-reel').querySelectorAll('.draw-preview-row').forEach((row) => row.remove())
+  reveal.classList.remove('spinning')
+  cancelLevers()
+}
+
 function revealResult() {
   if (!reveal.open || !drawResult || reveal.classList.contains('landed')) return
-  clearTimeout(drawTimer)
-  drawTimer = null
-  for (const animation of byId('draw-station').getAnimations?.() ?? []) animation.cancel()
+  clearDrawMotion()
   const skip = byId('skip-draw')
   const moveFocus = document.activeElement === skip
   skip.hidden = true
-  byId('open-draw-result').hidden = false
   drawnStations.add(drawResult)
   const previous = recentDraws.indexOf(drawResult)
   if (previous !== -1) recentDraws.splice(previous, 1)
@@ -2683,6 +2814,8 @@ function revealResult() {
 
 function drawStation(previousWinner = null, trigger = null) {
   if (drawing) return
+  clearDrawMotion()
+  for (const animation of byId('draw-reel').getAnimations?.() ?? []) animation.cancel()
   const candidates = eligibleStations()
   if (!reveal.open) drawOrigin = candidates.includes(previousWinner) ? previousWinner : null
   const eligible = candidates.filter((station) => station !== drawOrigin)
@@ -2699,7 +2832,6 @@ function drawStation(previousWinner = null, trigger = null) {
   if (trigger) drawTrigger = trigger
   refreshDrawPool()
   byId('open-draw-result').disabled = true
-  byId('open-draw-result').hidden = true
   byId('draw-announcement').textContent = ''
   byId('draw-station').setAttribute('aria-hidden', 'true')
   byId('draw-line').setAttribute('aria-hidden', 'true')
@@ -2713,49 +2845,56 @@ function drawStation(previousWinner = null, trigger = null) {
   byId('draw-origin').hidden = true
   reveal.classList.remove('landed')
   reveal.style.removeProperty('--draw-color')
-  byId('draw-status').textContent = '다음 역은…'
+  byId('draw-status').children[0].textContent = '다음 역은…'
+  byId('draw-status').children[1].textContent = '어디일까?'
+  byId('draw-lead').textContent = '둘만의 목적지를 찾고 있어요.'
+  byId('draw-caption').textContent = '두근두근, 잠시만 기다려 주세요.'
   if (!reveal.open) {
     recentDraws.length = 0
     reveal.returnValue = ''
     reveal.showModal()
   }
   byId('recent-draws').hidden = true
-  byId('redraw').hidden = true
+  byId('redraw').disabled = true
   reveal.scrollTop = 0
+  showTicket(drawResult)
+  byId('draw-line').textContent = '목적지를 찾는 중'
 
-  if (motionPreference.matches || pool.length === 1) {
+  const reel = byId('draw-reel')
+  if (motionPreference.matches || pool.length === 1 || typeof reel.animate !== 'function') {
     revealResult()
     return
   }
 
   byId('skip-draw').hidden = false
   byId('draw-announcement').textContent = '역을 뽑는 중이에요.'
-  const delays = [95, 100, 110, 130, 155, 190, 250, 325, 420]
-  reveal.style.setProperty('--draw-duration', delays.reduce((total, delay) => total + delay, 0) + 'ms')
-  let frame = 0
+  reveal.style.setProperty('--draw-duration', '2000ms')
   const previews = pool.length === 2 ? pool : pool.filter((station) => station !== drawResult)
   let lastPreview = null
   let unseenPreviews = [...previews]
-  const stationLabel = byId('draw-station')
-  function spin() {
-    if (!reveal.open) return
-    if (frame === delays.length) {
-      revealResult()
-      return
-    }
+  const rows = []
+  for (let frame = 0; frame < 18; frame += 1) {
     if (!unseenPreviews.length) unseenPreviews = [...previews]
-    let index = Math.floor(Math.random() * unseenPreviews.length)
-    if (unseenPreviews[index] === lastPreview) index = (index + 1) % unseenPreviews.length
+    const options = unseenPreviews.filter((station) => station !== lastPreview)
+    if (!options.length) unseenPreviews = previews.filter((station) => station !== lastPreview)
+    const choices = unseenPreviews.filter((station) => station !== lastPreview)
+    const choice = choices[Math.floor(Math.random() * choices.length)]
+    const index = unseenPreviews.indexOf(choice)
     lastPreview = unseenPreviews.splice(index, 1)[0]
-    showTicket(lastPreview, true)
-    stationLabel.animate?.([
-      { opacity: .58, transform: 'translateY(4px)' },
-      { opacity: 1, transform: 'translateY(0)' },
-    ], { duration: Math.min(delays[frame], 140), easing: 'ease-out' })
-    drawTimer = setTimeout(spin, delays[frame])
-    frame += 1
+    const row = document.createElement('p')
+    row.className = 'draw-preview-row'
+    row.setAttribute('aria-hidden', 'true')
+    row.textContent = stationDisplayName(lastPreview)
+    row.style.setProperty('--chars', [...row.textContent].length)
+    rows.push(row)
   }
-  spin()
+  reel.prepend(...rows)
+  reveal.classList.add('spinning')
+  drawAnimation = reel.animate([
+    { transform: `translateY(${-100 * 1.5 / 21}%)` },
+    { transform: `translateY(${-100 * 19.5 / 21}%)` },
+  ], { duration: 2000, easing: 'cubic-bezier(.2,.65,.35,1)', fill: 'forwards' })
+  drawAnimation.onfinish = revealResult
 }
 
 function nearbyCourseParams(station) {
@@ -2768,11 +2907,10 @@ function nearbyCourseParams(station) {
 }
 
 function finishDraw() {
-  for (const animation of byId('draw-station').getAnimations?.() ?? []) animation.cancel()
+  clearDrawMotion()
+  for (const animation of byId('draw-reel').getAnimations?.() ?? []) animation.cancel()
   byId('skip-draw').hidden = true
   const winner = reveal.returnValue === 'course' ? drawResult : null
-  clearTimeout(drawTimer)
-  drawTimer = null
   drawResult = null
   drawing = false
   refreshDrawPool()
@@ -2790,11 +2928,7 @@ function finishDraw() {
   drawOrigin = null
 }
 
-byId('redraw').addEventListener('click', () => {
-  drawing = false
-  byId('dismiss-draw').focus()
-  drawStation(recentDraws[0])
-})
+
 byId('skip-draw').addEventListener('click', revealResult)
 byId('open-draw-result').addEventListener('click', () => reveal.close('course'))
 byId('dismiss-draw').addEventListener('click', () => reveal.close())
@@ -3112,7 +3246,7 @@ for (const id of ['open-settings', 'course-open-settings']) {
 
 byId('show-all').addEventListener('click', () => setAll(true))
 byId('hide-all').addEventListener('click', () => setAll(false))
-byId('draw').addEventListener('click', (event) => drawStation(null, event.currentTarget))
+
 byId('draw-from-course').addEventListener('click', (event) => drawStation(selected, event.currentTarget))
 for (const id of ['complete-course', 'nearby-course']) {
   byId(id).addEventListener('change', () => {
