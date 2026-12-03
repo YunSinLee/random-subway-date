@@ -65,9 +65,11 @@ python3 scripts/import-place-photos.py /path/to/place-photos.csv
 NODE_PATH=/tmp/subway-date-browser-check/node_modules node scripts/collect-place-photos.cjs /tmp/subway-date-photo-progress.json 24
 ```
 
-### 로컬 미리보기의 지도 앱 아이콘
+### 지도 앱 링크와 아이콘
 
 지도 링크는 서비스명 옆에 `assets/map-icons/`의 원본 이미지를 24 × 24px로 표시합니다.
+
+송도달빛축제공원역의 랜드마크시티 3호 근린공원은 이름과 지번을 함께 검색하면 카카오맵에서 찾을 수 없어 [장소 ID 1783097407](https://map.kakao.com/link/map/1783097407)로 연결합니다. 공공데이터의 주소는 송도동 326이고 카카오맵의 표기는 송도동 328입니다.
 
 | 서비스 | 원본 출처 |
 | --- | --- |
@@ -75,7 +77,7 @@ NODE_PATH=/tmp/subway-date-browser-check/node_modules node scripts/collect-place
 | 카카오맵 | [카카오맵 바로가기 아이콘 안내](https://developers.kakao.com/docs/ko/kakaomap/common)에서 연결한 [공식 리소스](https://developers.kakao.com/tool/resource/map)의 [다운로드 파일](https://developers.kakao.com/tool/download/Kakao%20Map.zip)에 포함된 `kakaomap_basic.png` |
 | Google 지도 | [Google LLC의 Google Play 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.maps)의 [앱 아이콘](https://play-lh.googleusercontent.com/B8pdO_2K5nBsF0g1h6dKwV_jQFLP-XombGDEQGtJT-mw1EUKCKJpa9lBGCF4rP_MwCsozSXyvI3z19g9R3J4=w240-h480) |
 
-Google 제품 아이콘은 로컬 화면 확인용입니다. 외부 공개 시에는 해당 용도에 대한 사용 승인을 별도로 확인해야 합니다. [Google 지도 브랜드 가이드](https://about.google/brand-resource-center/products-and-services/geo-guidelines/) · [Google 제품 아이콘 사용 승인 안내](https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/)
+Google Maps는 Google LLC의 상표입니다. 아이콘은 Google 지도를 여는 링크에 서비스명과 함께 표시합니다. 외부 배포 전에는 이 용도에 대한 아이콘 사용 승인을 확인해야 합니다. [Google 제품 연동 표시 안내](https://partnermarketinghub.withgoogle.com/brands/google/use-cases/product-co-branding/) · [Google 제품 아이콘 사용 승인 안내](https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/)
 
 ## 역 상세의 네이버 지도
 

@@ -70,6 +70,7 @@ let drawing = false
 let drawAnimation = null
 let drawResult = null
 let drawTrigger = null
+let titleBeforeDraw = appTitle
 let drawOrigin = null
 const recentDraws = []
 const drawnStations = new Set()
@@ -870,6 +871,7 @@ function resumeCurrentCourse(station, centerOnMap = false) {
       sharedCourseOrigin: { station: station.id, course: openedSharedCourse } }, '', url)
   }
   byId('result').hidden = false
+  setTabTitle(stationDisplayName(station))
   if (centerOnMap) {
     centerStation(station)
     drawMap()
@@ -915,7 +917,7 @@ function selectStation(station, centerOnMap = false, scroll = true, sharedCourse
   const heading = byId('station-name')
   heading.textContent = stationDisplayName(station)
   byId('center-station').setAttribute('aria-label', `코스 역 ${heading.textContent}을 노선도 가운데에 표시`)
-  document.title = `${heading.textContent} · ${appTitle}`
+  setTabTitle(heading.textContent)
   byId('station-lines').replaceChildren(...station.lines.map((id) => {
     const line = lines.get(id)
     const tag = document.createElement('span')
@@ -958,6 +960,10 @@ function centerStation(station) {
 
 function stationDisplayName(station) {
   return station.name.endsWith('역') ? station.name : station.name + '역'
+}
+
+function setTabTitle(label) {
+  document.title = label ? `${label} · ${appTitle}` : appTitle
 }
 
 function stationMapQuery(station) {
@@ -2018,6 +2024,7 @@ openPhotoCourse.addEventListener('click', () => {
   url.hash = ''
   history.pushState(history.state, '', url)
   setCoursePage(true)
+  setTabTitle(stationDisplayName(selected))
   courseMapDisclosure.open = false
   renderCourse(selected, stationMapQuery(selected), params)
   focusSection(byId('station-name'))
@@ -2714,6 +2721,7 @@ function refreshDrawCourseNotice(counts = courseCategories.map(([key, label]) =>
 }
 
 function showWinner(fromHistory = false) {
+  setTabTitle(stationDisplayName(drawResult) + ' 뽑기 결과')
   reveal.dataset.history = String(fromHistory)
   reveal.style.setProperty('--draw-color', drawLine(drawResult).color)
   showTicket(drawResult)
@@ -2869,10 +2877,12 @@ function drawStation(previousWinner = null, trigger = null) {
   byId('draw-lead').textContent = '둘만의 목적지를 찾고 있어요.'
   byId('draw-caption').textContent = '두근두근, 잠시만 기다려 주세요.'
   if (!reveal.open) {
+    titleBeforeDraw = document.title
     recentDraws.length = 0
     reveal.returnValue = ''
     reveal.showModal()
   }
+  setTabTitle('역 뽑는 중')
   byId('recent-draws').hidden = true
   byId('redraw').disabled = true
   reveal.scrollTop = 0
@@ -2941,7 +2951,10 @@ function finishDraw() {
     setCoursePage(true)
     selectStation(winner, true, true, null, byId('nearby-course').checked)
   }
-  else drawTrigger?.focus({ preventScroll: true })
+  else if (drawTrigger) {
+    document.title = titleBeforeDraw
+    drawTrigger.focus({ preventScroll: true })
+  }
   drawTrigger = null
   drawOrigin = null
 }
@@ -3452,7 +3465,7 @@ function returnToDraw() {
   url.hash = ''
   history.pushState(null, '', url)
   setCoursePage(false)
-  document.title = appTitle
+  setTabTitle()
   byId('result').hidden = true
   window.scrollTo(0, 0)
   byId('draw').focus({ preventScroll: true })
@@ -3491,7 +3504,6 @@ function restorePage(initial = false) {
     if (draft) selectStation(stations.get(draft.station), true, false)
   } else {
     byId('result').hidden = true
-    document.title = appTitle
     if (stationId === null) {
       const target = byId('draw').disabled ? byId('open-settings') : byId('draw')
       target.focus({ preventScroll: true })
@@ -3502,6 +3514,7 @@ function restorePage(initial = false) {
       })
     }
   }
+  setTabTitle()
 }
 
 window.addEventListener('popstate', () => restorePage())
