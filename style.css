@@ -246,8 +246,7 @@ footer { padding: 15px 0 23px; }
 .candidate-picker summary { width: fit-content; cursor: pointer; padding: 5px 0; color: var(--green); }
 .candidate-keyboard-hint { margin: 0 0 6px; color: var(--muted); font-size: 12px; }
 .candidate-picker ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.candidate-picker li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 4px; }
-.candidate-picker li a { display: grid; place-content: center; }
+.candidate-picker li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .candidate-picker li :is(button, a):focus-visible { outline-offset: -2px; }
 .candidate-picker button { overflow-wrap: anywhere; grid-template-columns: minmax(0, 1fr); display: grid; gap: 3px; width: 100%; text-align: left; }
 .candidate-picker button[aria-pressed="true"] { background: #e9efe6; border-color: #94ad9b; }
@@ -286,7 +285,8 @@ footer { padding: 15px 0 23px; }
 .draw-option input { margin: 0; accent-color: var(--green); }
 #draw-coverage { color: var(--muted); font-size: 12px; margin-top: 5px; }
 #draw-map-search a { color: var(--green); font-size: 12px; }
-#draw-map-search:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 9px; }
+#draw-map-search:not([hidden]) { display: grid; justify-items: center; gap: 5px; }
+#draw-map-search .map-links { justify-content: center; }
 .recent-draws { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .recent-draws button {
   border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px;
@@ -682,7 +682,7 @@ footer { padding: 15px 0 23px; }
 .comparison-media { position: relative; overflow: hidden; min-height: 0; display: grid; place-items: center; height: 100%; background: #ecece4; border-radius: 7px; font-size: 12px; text-align: center; }
 .candidate-comparison .candidate-photo { position: absolute; inset: 0; opacity: 0; float: none; width: 100%; height: 100%; margin: 0; border-radius: 7px; object-fit: cover; }
 .candidate-comparison .candidate-confirm { display: grid; place-items: center; min-height: 44px; color: var(--green); font-weight: 750; border-top: 1px solid var(--border); }
-.candidate-comparison li > a { min-height: 44px; }
+.candidate-comparison .map-links > a { min-height: 44px; }
 @media (max-width: 680px) {
   .candidate-comparison { width: calc(100% - 20px); max-height: calc(100svh - 20px); padding: 12px; }
   .comparison-header h2 { font-size: 18px; }
@@ -917,8 +917,7 @@ footer { padding: 15px 0 23px; }
 .draw-places small { flex: none; margin-inline-start: auto; color: var(--muted); font-size: 12px; }
 #draw-coverage, .draw-remaining { color: var(--muted); font-size: 11px; line-height: 16px; overflow-wrap: anywhere; }
 #draw-remaining, #draw-origin { text-align: center; }
-#draw-map-search:not([hidden]) { display: flex; flex-wrap: wrap; gap: 4px 12px; }
-#draw-map-search a { font-weight: 700; font-size: 12px; line-height: 17px; }
+#draw-map-search a { border-radius: 0; font-weight: 700; font-size: 12px; line-height: 17px; }
 .recent-draws { display: flex; flex-wrap: wrap; gap: 6px; }
 .recent-draws button { padding: 6px 9px; border: 1px solid var(--border); background: var(--card); font-size: 12px; }
 .recent-draws button:hover, #open-settings:hover, #close-settings:hover, #clear-place-condition:hover { background: #eef0e6; }
@@ -1042,7 +1041,13 @@ footer { padding: 15px 0 23px; }
   #draw-coverage, .draw-remaining { font-size: 12px; line-height: 17px; }
   #draw-remaining, #draw-origin { text-align: start; }
 }
-/* Short screens: drop the machine frame and keep both actions pinned to the bottom. */
+.draw-reveal.landed .ticket-secondary { display: none; }
+@media (max-width: 600px) and (min-height: 481px) and (max-height: 640px) {
+  .draw-reveal .ticket-header { min-height: 44px; }
+  .draw-reveal .slot-screen { gap: 8px; padding-top: 8px; }
+  .draw-reveal .slot-machine { row-gap: 8px; }
+}
+/* Short screens: drop the machine frame and keep the actions in reach. */
 @media (max-height: 480px) {
   .draw-reveal { scroll-padding-bottom: 110px; }
   .draw-reveal .ticket-header { min-height: 44px; border: 0; }
@@ -1059,8 +1064,8 @@ footer { padding: 15px 0 23px; }
   .draw-reveal .slot-lever { left: auto; right: 5px; top: 0; height: 72px; }
   .draw-reveal .lever-scene { --lever-scale: .74; }
   .draw-reveal :is(.slot-screen, .draw-reveal) .primary { min-height: 44px; padding-block: 8px; filter: none; }
-  .ticket-actions { order: 1; position: sticky; bottom: 0; z-index: 1; padding: 8px 0; gap: 2px; background: var(--paper); }
-  .draw-reveal.landed .ticket-secondary { display: none; }
+  .draw-reveal:not(.landed) .ticket-actions { order: 1; }
+  .ticket-actions { position: sticky; bottom: 0; z-index: 1; padding: 8px 0; gap: 2px; background: var(--paper); }
   #draw-map-search a, .recent-draws button { scroll-margin-block-start: 8px; }
 }
 
@@ -1080,3 +1085,19 @@ footer { padding: 15px 0 23px; }
 body:has(#draw-page[hidden]) .topbar-nav a { display:none; }
 
 .topbar { color:var(--ink); }
+
+.map-links {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; max-width: 100%;
+  vertical-align: middle; font-size: 12px; color: var(--muted);
+}
+.map-links > a {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 5px 7px;
+  border: 1px solid var(--border); border-radius: 6px; background: #fffefa;
+  color: var(--card-accent, var(--green)); font-size: 12px; font-weight: 650;
+  text-decoration: none; white-space: nowrap;
+}
+.map-links img { flex: none; object-fit: contain; }
+.map-links > a:hover { background: #eef0e6; text-decoration: underline; }
+@media (pointer: coarse) {
+  .map-links > a, #map-place-actions .map-links > a { min-height: 44px; }
+}

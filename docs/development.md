@@ -19,7 +19,7 @@
 | 지역별 뽑기 범위 | 노선 선택과 별도로 `서울만` / `서울·경기·인천` / `전철 전체`를 둘지 정합니다. 서울·경기·인천을 고르면 1호선을 켠 상태에서 천안·아산을 뽑기에서 제외할 수 있습니다. 역의 행정구역 데이터와 기본 설정이 필요합니다. |
 | 출발역 기준 이동 시간 | 출발역과 편도 허용 시간을 설정하는 방식도 검토합니다. 환승과 대기 시간을 포함하려면 경로 및 시간 데이터가 필요합니다. |
 | 장소 후보 보강 | 자동 수집 후보 위주인 역부터 직접 등록 후보를 늘리고, 영업 여부와 데이트 코스로 방문할 만한지를 확인합니다. |
-| 카카오맵 평점 활용 | 평점 데이터를 확보할 수 있는지, 후보 선별에 어떻게 반영할지 검토합니다. 현재 식당과 카페는 직선거리를 기준으로 제시하고, 장소 링크는 네이버 지도로 연결합니다. |
+| 카카오맵 평점 활용 | 평점 데이터를 확보할 수 있는지, 후보 선별에 어떻게 반영할지 검토합니다. 현재 식당과 카페는 직선거리를 기준으로 제시합니다. |
 
 ## 데이터 출처와 갱신
 
@@ -64,6 +64,20 @@ python3 scripts/import-place-photos.py /path/to/place-photos.csv
 ```sh
 NODE_PATH=/tmp/subway-date-browser-check/node_modules node scripts/collect-place-photos.cjs /tmp/subway-date-photo-progress.json 24
 ```
+
+### 지도 앱 링크와 아이콘
+
+지도 링크는 서비스명 옆에 `assets/map-icons/`의 원본 이미지를 24 × 24px로 표시합니다.
+
+송도달빛축제공원역의 랜드마크시티 3호 근린공원은 이름과 지번을 함께 검색하면 카카오맵에서 찾을 수 없어 [장소 ID 1783097407](https://map.kakao.com/link/map/1783097407)로 연결합니다. 공공데이터의 주소는 송도동 326이고 카카오맵의 표기는 송도동 328입니다.
+
+| 서비스 | 원본 출처 |
+| --- | --- |
+| 네이버 지도 | [네이버 지도 서비스 소개](https://navercorp.com/service/map)에서 연결한 [NAVER Corp.의 Google Play 앱](https://play.google.com/store/apps/details?id=com.nhn.android.nmap)의 [앱 아이콘](https://play-lh.googleusercontent.com/URf_NsdR_zz2jAQFWHQf2ArOPdAa7n0Exolkm0h4ydFvmUMxG4puOam19EahHIge16Ojl0_jNRnoH1LRVad_SQ=w240-h480) |
+| 카카오맵 | [카카오맵 바로가기 아이콘 안내](https://developers.kakao.com/docs/ko/kakaomap/common)에서 연결한 [공식 리소스](https://developers.kakao.com/tool/resource/map)의 [다운로드 파일](https://developers.kakao.com/tool/download/Kakao%20Map.zip)에 포함된 `kakaomap_basic.png` |
+| Google 지도 | [Google LLC의 Google Play 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.maps)의 [앱 아이콘](https://play-lh.googleusercontent.com/B8pdO_2K5nBsF0g1h6dKwV_jQFLP-XombGDEQGtJT-mw1EUKCKJpa9lBGCF4rP_MwCsozSXyvI3z19g9R3J4=w240-h480) |
+
+Google Maps는 Google LLC의 상표입니다. 아이콘은 Google 지도를 여는 링크에 서비스명과 함께 표시합니다. 외부 배포 전에는 이 용도에 대한 아이콘 사용 승인을 확인해야 합니다. [Google 제품 연동 표시 안내](https://partnermarketinghub.withgoogle.com/brands/google/use-cases/product-co-branding/) · [Google 제품 아이콘 사용 승인 안내](https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/)
 
 ## 역 상세의 네이버 지도
 
