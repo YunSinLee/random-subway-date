@@ -10,15 +10,7 @@
   <link rel="stylesheet" href="./style.css">
   <link rel="modulepreload" href="./data/network.js">
   <link rel="modulepreload" href="./data/shops.js">
-  <script type="module" src="./app.js"
-    onerror="const showFailure = () => {
-      const status = document.getElementById('draw-pool');
-      if (status) status.replaceChildren('역과 코스 정보를 불러오지 못했어요. ', Object.assign(document.createElement('a'), {
-        href: location.href, textContent: '새로고침', className: 'startup-reload'
-      }));
-    };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showFailure, { once: true });
-    else showFailure()" onload="if (document.getElementById('map-count')?.textContent) document.querySelectorAll('[data-startup-disabled]').forEach(control => { control.disabled = false })"></script>
+  <script type="module" src="./app.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -31,13 +23,13 @@
       <section class="intro" aria-labelledby="title">
         <div>
           <h1 id="title">오늘은 어디서 내릴까?</h1>
-          <p>사진·거리를 비교해 둘이 갈 곳을 골라요.</p>
+          <p>노선을 골라 둘이 갈 역을 뽑아보세요.</p>
         </div>
         <div class="draw-entry">
-          <button type="button" id="draw" disabled class="primary" aria-describedby="draw-pool">오늘의 역 뽑기 <span aria-hidden="true">↗</span></button>
-          <p id="draw-pool" class="draw-pool" aria-live="polite">역과 코스 정보를 준비하고 있어요.</p>
+          <button type="button" id="draw" class="primary" aria-describedby="draw-pool">오늘의 역 뽑기 <span aria-hidden="true">↗</span></button>
+          <p id="draw-pool" class="draw-pool" aria-live="polite"></p>
           <button type="button" id="clear-place-condition" hidden>장소 후보 조건 해제</button>
-          <button type="button" id="open-settings" disabled data-startup-disabled aria-haspopup="dialog">역 뽑기 설정</button>
+          <button type="button" id="open-settings" aria-haspopup="dialog">역 뽑기 설정</button>
           <span id="active-draw-condition" hidden></span>
         </div>
       </section>
@@ -47,7 +39,7 @@
       </div>
       <form id="station-search" class="station-search" role="search">
         <label for="station-query">역 이름으로 찾기</label>
-        <input id="station-query" disabled data-startup-disabled type="search" placeholder="예: 안국, 양평역 5호선" autocomplete="off">
+        <input id="station-query" type="search" placeholder="예: 안국, 양평역 5호선" autocomplete="off">
         <div id="station-search-results" class="station-matches" hidden>
           <p id="station-search-status" aria-live="polite"></p>
           <ul id="station-matches"></ul>
@@ -57,24 +49,12 @@
         <summary>저장한 코스</summary>
         <ul id="saved-course-list"></ul>
       </details>
-      <section class="map-region" aria-label="노선도 탐색">
-        <div class="workspace">
-          <div class="map-panel">
-            <div id="map-background" class="map-background" aria-hidden="true"></div>
-            <div class="map-title"><h2>수도권 노선도</h2><p id="map-count" aria-live="polite" aria-atomic="true"></p></div>
-            <svg id="map" tabindex="0" aria-label="수도권 전철 노선도" aria-describedby="map-count map-keyboard-hint"></svg>
-            <p id="empty" class="map-empty" hidden>노선을 켜면 지도에 표시돼요.</p>
-            <p id="map-keyboard-hint" class="sr-only">지도에서는 방향키로 이동하고 더하기와 빼기 키로 확대하거나 축소할 수 있어요. Tab으로 역에 초점을 옮긴 뒤 방향키로 주변 역을 찾고 Enter로 코스를 열 수 있어요.</p>
-          </div>
-        </div>
-        <div class="map-tools">
-          <p class="map-hint">
-            <span id="map-hint">
-              <span class="map-hint-pointer">드래그해서 이동 · 역을 눌러 주변 보기</span>
-              <span class="map-hint-touch">두 손가락으로 확대 · 역을 눌러 주변 보기</span>
-            </span>
-            <span id="map-filter-hint" hidden>점선 테두리 역은 장소 조건으로 뽑기 제외</span>
-          </p>
+      <section class="workspace" aria-label="노선도 탐색">
+        <div class="map-panel">
+          <div id="map-background" class="map-background" aria-hidden="true"></div>
+          <div class="map-title"><h2>수도권 노선도</h2><p id="map-count" aria-live="polite" aria-atomic="true"></p></div>
+          <svg id="map" tabindex="0" aria-label="수도권 전철 노선도" aria-describedby="map-count map-keyboard-hint"></svg>
+          <p id="empty" class="map-empty" hidden>노선을 켜면 지도에 표시돼요.</p>
           <div class="map-controls" role="group" aria-label="노선도 확대 및 이동">
             <button id="zoom-in" type="button" aria-label="확대">+</button>
             <button id="zoom-out" type="button" aria-label="축소">−</button>
@@ -84,6 +64,14 @@
             <button id="fit" type="button" aria-describedby="map-count">전체 보기</button>
           </div>
           <a class="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+          <p id="map-keyboard-hint" class="sr-only">지도에서는 방향키로 이동하고 더하기와 빼기 키로 확대하거나 축소할 수 있어요. Tab으로 역에 초점을 옮긴 뒤 방향키로 주변 역을 찾고 Enter로 코스를 열 수 있어요.</p>
+          <p class="map-hint">
+            <span id="map-hint">
+              <span class="map-hint-pointer">드래그해서 이동 · 역을 눌러 주변 보기</span>
+              <span class="map-hint-touch">두 손가락으로 확대 · 역을 눌러 주변 보기</span>
+            </span>
+            <span id="map-filter-hint" hidden>점선 테두리 역은 장소 조건으로 뽑기 제외</span>
+          </p>
         </div>
       </section>
     </div>
@@ -104,7 +92,7 @@
           <button type="button" id="open-preview-line">노선 설정으로 이동</button>
         </div>
         <button type="button" id="edit-course-summary" class="course-summary-edit" aria-labelledby="course-summary-edit-label" aria-describedby="station-stats" aria-controls="course-settings" aria-expanded="false">
-          <span id="station-stats" class="station-stats" aria-live="polite"><strong id="course-visit-count"></strong><span id="course-candidate-stats"></span></span>
+          <span id="station-stats" class="station-stats" aria-live="polite"></span>
           <span id="course-summary-edit-label">이 코스 거리·순서 편집</span>
         </button>
         <div id="omitted-course-actions" hidden>
@@ -117,7 +105,6 @@
         <button type="button" id="course-pending" class="course-distance" hidden></button>
         <p id="course-no-map" class="course-distance" hidden>선택한 장소의 좌표가 없어 코스 위치와 도보 구간을 표시할 수 없어요. 각 장소에서 네이버 지도를 열 수 있어요.</p>
       </div>
-      <div id="course-overview" class="course-overview"></div>
       <div id="course" class="course" aria-label="데이트 코스"></div>
       <div id="course-edit-context" class="course-context" hidden>
         <span id="course-edit-context-text"></span>
@@ -150,6 +137,7 @@
           <button type="button" id="back-to-course-list" aria-controls="course">장소 목록으로 돌아가기</button>
         </figure>
       </details>
+      <div id="course-overview" class="course-overview"></div>
       <div class="result-actions">
         <div id="storage-recovery" class="shared-course-actions" hidden>
           <p id="storage-recovery-message" role="alert"></p>
@@ -175,9 +163,8 @@
           <button type="button" id="open-local-course" hidden>내 저장본 열기</button>
         </div>
         <div id="updated-course-actions" class="shared-course-actions" hidden>
-          <span role="status">다른 탭에서 저장본이 바뀌었어요. 현재 화면은 자동 저장하지 않아요.</span>
+          <span role="status">다른 탭에서 이 역의 저장 코스가 변경됐어요.</span>
           <button type="button" id="open-updated-course">최신 코스 열기</button>
-          <button type="button" id="replace-updated-course">현재 화면으로 저장본 바꾸기</button>
         </div>
         <details id="course-tools" class="course-tools">
           <summary>공유 옵션</summary>
@@ -225,7 +212,7 @@
             <button type="button" id="undo-shortest-order" hidden>이전 방문 순서로 되돌리기</button>
             <button type="button" id="reset-course">기본 코스로 되돌리기</button>
           </div>
-          <span id="course-order-status" class="course-distance course-order-status" role="status"></span>
+          <span id="course-order-status" class="sr-only" role="status"></span>
         </div>
         <p id="course-radius-note" class="course-distance">후보 거리는 역에서 잰 직선거리예요. 실제 도보 거리와 달라요.</p>
         <p id="course-radius-exceptions" class="course-distance" hidden></p>
@@ -242,7 +229,6 @@
       <h2 id="draw-settings-title">역 뽑기 설정</h2>
       <button type="submit" id="close-settings" autofocus>닫기</button>
     </form>
-    <div class="settings-body">
     <section aria-labelledby="place-settings-title">
       <h3 id="place-settings-title">뽑을 역의 장소 조건</h3>
       <div class="draw-settings-options">
@@ -264,7 +250,6 @@
         <div id="lines" class="line-list" role="group" aria-label="표시할 노선"></div>
       </div>
     </section>
-    </div>
     <div class="settings-footer">
       <p id="settings-pool" role="status" aria-live="polite" aria-atomic="true"></p>
       <form method="dialog"><button type="submit" id="finish-settings" class="primary">설정 완료</button></form>

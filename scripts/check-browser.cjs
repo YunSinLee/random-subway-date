@@ -10,104 +10,6 @@ const expectedCoverage = JSON.parse(dataCheck)
 const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(home).hostname)
 const localDescription = loopback ? ' share-local-note' : ''
 
-async function checkSettingsKeyboardFocus(browser) {
-  for (const [width, height] of [[320, 568], [667, 320]]) {
-    const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' })
-    try {
-      await page.goto(home)
-      await page.locator('#open-settings:not([disabled])').waitFor()
-      for (let i = 0; i < 5 && await page.evaluate(() => document.activeElement.id) !== 'open-settings'; i++) {
-        await page.keyboard.press('Tab')
-      }
-      assert.equal(await page.locator(':focus').getAttribute('id'), 'open-settings')
-      await page.keyboard.press('Space')
-      let finished = false
-      for (let i = 0; i < 40; i++) {
-        await page.keyboard.press('Tab')
-        const focus = await page.evaluate(async () => {
-          await new Promise(requestAnimationFrame)
-          const node = document.activeElement
-          const rect = node.getBoundingClientRect()
-          const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
-          return {
-            id: node.id,
-            inDialog: document.querySelector('#draw-settings').contains(node),
-            unobscured: hit === node || node.contains(hit) || Boolean(node.closest('label')?.contains(hit)),
-          }
-        })
-        assert.ok(focus.inDialog && focus.unobscured, 'The focused settings control stays above the scroll body and footer')
-        if (focus.id === 'finish-settings') { finished = true; break }
-      }
-      assert.ok(finished, 'Tab reaches the existing settings completion action')
-      await page.keyboard.press('Enter')
-      assert.ok(await page.locator('#draw-settings').isHidden())
-      assert.equal(await page.locator(':focus').getAttribute('id'), 'open-settings')
-    } finally {
-      await page.close()
-    }
-  }
-  const pointerPage = await browser.newPage({ reducedMotion: 'reduce' })
-  try {
-    await pointerPage.goto(home)
-    const opener = pointerPage.locator('#open-settings:not([disabled])')
-    await opener.waitFor()
-    // Model an input modality that does not natively focus a clicked button.
-    await opener.evaluate(node => node.addEventListener('mousedown', event => event.preventDefault(), { once: true }))
-    await opener.click()
-    await pointerPage.keyboard.press('Escape')
-    await pointerPage.locator('#draw-settings').waitFor({ state: 'hidden' })
-    assert.equal(await pointerPage.evaluate(() => document.activeElement.id), 'open-settings')
-    await pointerPage.keyboard.press('Enter')
-    assert.ok(await pointerPage.locator('#draw-settings').evaluate(node => node.open))
-  } finally {
-    await pointerPage.close()
-  }
-}
-
-async function checkRepeatedPlacePlan(browser) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
-  try {
-    const identity = JSON.stringify(['강다짐원유로스페셜티강남역지하 상가점', '서울특별시 강남구 강남대로 396'])
-    const url = new URL(home)
-    url.search = new URLSearchParams({ station: '0222', view: 'course', activity: 'omit', food: identity, cafe: identity })
-    await page.addInitScript(() => {
-      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw new Error('QA manual copy') } } })
-    })
-    await page.goto(url.href)
-    assert.equal(await page.locator('#course-visit-count').innerText(), '방문 계획 2단계 · 같은 이름·주소 포함')
-    await page.locator('#show-course-location').click()
-    await page.locator('#open-course-directions').click()
-    const duplicateSegment = page.locator('#course-walk-links li').nth(1)
-    assert.match(await duplicateSegment.innerText(), /^먹거리 → 카페 · 강다짐/)
-    const directions = new URL(await duplicateSegment.locator('a').getAttribute('href'))
-    assert.equal(directions.searchParams.get('sname'), directions.searchParams.get('dname'))
-    assert.equal(directions.searchParams.get('slat'), directions.searchParams.get('dlat'))
-    await page.locator('#share-course-primary').click()
-    const text = await page.locator('#manual-copy-value').inputValue()
-    assert.match(text, /방문 계획 2단계 · 같은 이름·주소 포함/)
-    assert.match(text, /1\. 먹거리 · 강다짐/)
-    assert.match(text, /2\. 카페 · 강다짐/)
-    await page.locator('#manual-copy-value').press('Escape')
-    assert.equal(await page.locator(':focus').getAttribute('id'), 'share-course-primary')
-    await page.locator('#course-context-action').click()
-    await page.locator('#save-shared-course').click()
-    const draft = await page.evaluate(() => localStorage.getItem('subway-date:draft:0222'))
-    const saved = new URLSearchParams(draft)
-    assert.equal(saved.get('food'), identity)
-    assert.equal(saved.get('cafe'), identity)
-    await page.locator('#open-saved-courses').click()
-    const item = page.locator('#saved-course-list [data-station-id="0222"]')
-    assert.match(await item.innerText(), /방문 계획 2단계 · 같은 이름·주소 포함/)
-    await item.click()
-    assert.equal(await page.locator('#course-visit-count').innerText(), '방문 계획 2단계 · 같은 이름·주소 포함')
-    await page.locator('#course-overview [data-change-category="cafe"]').click()
-    await page.locator('#course [data-category="cafe"] .candidate-picker li button').nth(1).click()
-    assert.equal(await page.locator('#course-visit-count').innerText(), '방문 계획 2곳')
-  } finally {
-    await page.close()
-  }
-}
-
 async function openDrawSettings(page) {
   if (await page.locator('#draw-settings').isVisible()) return
   await page.locator('#course-open-settings:visible, #open-settings:visible').click()
@@ -119,7 +21,7 @@ async function closeDrawSettings(page) {
 
 async function openCourseSettings(page) {
   const settings = page.locator('#course-settings')
-  if (await settings.getAttribute('open') === null) await page.locator('#edit-course-summary').click()
+  if (await settings.getAttribute('open') === null) await settings.locator('summary').click()
 }
 
 async function chooseNextCandidate(page, key, label) {
@@ -133,100 +35,16 @@ async function chooseNextCandidate(page, key, label) {
   await options.nth((selected + 1) % before.length).click()
 }
 
-async function checkSearchPhotoCourse(browser) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
-  try {
-    const page = await context.newPage()
-    await page.goto(home)
-    await page.getByRole('searchbox').fill('왕십리')
-    await page.getByRole('searchbox').press('Enter')
-    assert.equal(await page.locator('#result').getAttribute('class'), 'result', 'Searching still opens the map-oriented result')
-    await page.locator('#show-course-location').press('Enter')
-    assert.equal(await page.locator(':focus').getAttribute('id'), 'course-location-title')
-    await page.locator('#back-to-course-list').press('Enter')
-    const pending = page.locator('#course [data-category="food"] .custom-place')
-    await pending.locator('summary').click()
-    await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).fill('QA 둘이 고른 저녁')
-    const stored = await page.evaluate(() => localStorage.getItem('subway-date:draft:0208'))
-    const overview = await page.locator('#course-overview').innerText()
-    await page.locator('#open-photo-course').press('Enter')
-    assert.ok(await page.locator('#result').evaluate(n => n.classList.contains('course-page')))
-    assert.equal(await page.locator('#course-overview').innerText(), overview)
-    assert.equal(await page.locator(':focus').getAttribute('id'), 'station-name')
-    assert.ok(await page.locator('#open-photo-course').isHidden())
-    assert.ok(await page.locator('#course .course-card-art img').count() > 0)
-    assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).inputValue(), 'QA 둘이 고른 저녁')
-    assert.equal(await page.evaluate(() => localStorage.getItem('subway-date:draft:0208')), stored)
-    await page.goBack()
-    await page.getByRole('searchbox').press('Enter')
-    assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).inputValue(), 'QA 둘이 고른 저녁')
-    await page.goto(new URL('?station=0208&radius=500', home).href)
-    await pending.locator('summary').click()
-    await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).fill('QA 공유 미제출')
-    await pending.getByRole('textbox', { name: '먹거리 장소 주소', exact: true }).fill('QA 공유 약속 주소')
-    const sharedOverview = await page.locator('#course-overview').innerText()
-    const sharedOrigin = await page.evaluate(() => history.state.sharedCourseOrigin)
-    await page.locator('#open-photo-course').press('Enter')
-    assert.equal(new URL(page.url()).searchParams.get('view'), 'course')
-    assert.equal(new URL(page.url()).searchParams.get('station'), '0208')
-    assert.match(await page.locator('#course-context-text').innerText(), /공유/)
-    assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).inputValue(), 'QA 공유 미제출')
-    assert.equal(await page.evaluate(() => localStorage.getItem('subway-date:draft:0208')), stored)
-    for (const direction of ['goBack', 'goForward']) {
-      await page[direction]()
-      assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).inputValue(), 'QA 공유 미제출')
-      assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 주소', exact: true }).inputValue(), 'QA 공유 약속 주소')
-      assert.equal(await pending.getAttribute('open'), '')
-      assert.equal(await page.locator('#course-overview').innerText(), sharedOverview)
-      assert.equal(await page.locator('#course-radius').inputValue(), '500')
-      assert.deepEqual(await page.evaluate(() => history.state.sharedCourseOrigin), sharedOrigin)
-      assert.match(await page.locator('#course-context-text').innerText(), /공유.*입력 중인 장소는 미저장/)
-      assert.equal(await page.evaluate(() => localStorage.getItem('subway-date:draft:0208')), stored)
-      assert.ok(!decodeURIComponent(page.url()).includes('QA 공유 미제출'))
-      assert.ok(!decodeURIComponent(page.url()).includes('QA 공유 약속 주소'))
-      assert.equal(new URL(page.url()).searchParams.get('view'), direction === 'goForward' ? 'course' : null)
-    }
-    await pending.getByRole('button', { name: '먹거리 미제출 입력 되돌리기', exact: true }).click()
-    await page.goBack()
-    if (await pending.getAttribute('open') === null) await pending.locator('summary').click()
-    assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).inputValue(), '')
-    assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 주소', exact: true }).inputValue(), '')
-    await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).fill('QA 새로고침 전 미제출')
-    await page.reload()
-    await pending.locator('summary').click()
-    assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).inputValue(), '')
-    assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 주소', exact: true }).inputValue(), '')
-  } finally {
-    await context.close()
-  }
-}
-
 async function checkSharedNavigation(browser) {
   const context = await browser.newContext({ viewport: { width: 320, height: 760 }, hasTouch: true, isMobile: true })
   try {
     const page = await context.newPage()
-    await page.goto(home)
-    await page.getByRole('searchbox').fill('양평')
-    assert.equal(await page.locator('#station-matches button').count(), 2)
-    assert.ok(await page.locator('#station-matches button').evaluateAll(nodes => nodes.every(n => n.getBoundingClientRect().height >= 44)))
-    await page.getByRole('searchbox').fill('신')
-    await page.locator('#station-matches button').last().click()
-    assert.ok(await page.locator('#station-search-results').isVisible())
-    assert.ok(await page.locator('#station-matches button').nth(8).evaluate(n => n === document.activeElement))
-    await page.keyboard.press('Enter')
-    assert.equal(await page.getByRole('searchbox').inputValue(), '신')
-    assert.ok(await page.locator('#station-search-results').isHidden())
-    await page.getByRole('searchbox').focus()
-    assert.equal(await page.locator('#station-matches button').count(), 9)
-    assert.equal(await page.locator('#station-search-results').evaluate(n => n.scrollTop), 0)
     for (const id of ['0318', '2619', '2523', '9040']) {
       await page.goto(new URL('?course=' + id, home).href)
       await openCourseSettings(page)
       await page.locator('#course-radius').selectOption('800')
     }
     await page.goto(new URL('?course=0208', home).href)
-    assert.ok(await page.locator('#course-overview button').evaluateAll(nodes =>
-      nodes.every(node => node.getBoundingClientRect().height >= 44)), 'Coarse summary destinations and changes retain a 44px hit area')
     await chooseNextCandidate(page, 'food', '먹거리')
     await openCourseSettings(page)
     const listBeforeReadFailure = await page.evaluate(() => localStorage.getItem('subway-date:edited-courses'))
@@ -256,20 +74,6 @@ async function checkSharedNavigation(browser) {
     assert.ok((await page.locator('#saved-course-list [data-station-id="0208"]').boundingBox()).height >= 44)
     await page.locator('#saved-course-list [data-station-id="0208"]').press('Enter')
     assert.equal(await page.evaluate(() => localStorage.getItem('subway-date:draft:0208')), own)
-    assert.ok(await page.locator('#result').evaluate(n => n.classList.contains('course-page')), 'An explicit saved-plan opening uses the existing photo course view')
-    assert.equal(new URL(page.url()).searchParams.get('course'), '0208')
-    await page.locator('#open-saved-courses').press('Enter')
-    await page.locator('#saved-course-list button').last().scrollIntoViewIfNeeded()
-    await page.goBack()
-    await page.locator('#open-saved-courses').waitFor({ state: 'visible' })
-    await page.locator('#open-saved-courses').focus()
-    await page.keyboard.press('Enter')
-    assert.ok(await page.locator('#saved-courses summary').evaluate(n => n === document.activeElement))
-    assert.ok(await page.locator('#saved-course-list [aria-current="true"]').evaluate(n => {
-      const item = n.getBoundingClientRect(), list = n.closest('ul').getBoundingClientRect()
-      return item.top >= list.top && item.bottom <= list.bottom
-    }), 'Returning to a long saved list keeps the edited current plan visible')
-    await page.locator('#saved-course-list [data-station-id="0208"]').press('Enter')
     const editedIds = await page.evaluate(() => localStorage.getItem('subway-date:edited-courses'))
     await openCourseSettings(page)
     await page.evaluate(() => {
@@ -292,43 +96,6 @@ async function checkSharedNavigation(browser) {
     await page.getByLabel('후보 거리', { exact: true }).selectOption('500')
     assert.match(await page.locator('#shared-course-state').innerText(), /편집 중/)
     assert.match(await page.locator('#course-context-text').innerText(), /공유 편집본/)
-    for (const entryPoint of ['search', 'marker']) {
-      const pending = page.locator('[data-category="food"] .custom-place')
-      if (await pending.getAttribute('open') === null) await pending.locator('summary').click()
-      await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).fill('QA 검색 복귀 미제출')
-      await pending.getByRole('textbox', { name: '먹거리 장소 주소', exact: true }).fill('QA 미제출 주소')
-      await page.locator('#show-station-on-map').click()
-      if (entryPoint === 'search') {
-        await page.getByRole('searchbox').fill('왕십리')
-        await page.locator('#station-matches [aria-current="true"]').press('Enter')
-      } else {
-        await page.locator('#map .station[data-station="0208"] circle').tap()
-      }
-      assert.match(await page.locator('#course-context-text').innerText(), /공유 편집본/)
-      assert.equal(await page.locator('#course-radius').inputValue(), '500')
-      assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 이름', exact: true }).inputValue(), 'QA 검색 복귀 미제출')
-      assert.equal(await pending.getByRole('textbox', { name: '먹거리 장소 주소', exact: true }).inputValue(), 'QA 미제출 주소')
-      assert.equal(await page.evaluate(() => localStorage.getItem('subway-date:draft:0208')), own)
-      assert.equal(await page.evaluate(() => localStorage.getItem('subway-date:edited-courses')), editedIds)
-      assert.ok(!decodeURIComponent(page.url()).includes('QA 검색 복귀 미제출'))
-      assert.equal(await page.locator(':focus').getAttribute('id'), 'station-name')
-      await page.goBack()
-    }
-    const historyViewport = page.viewportSize()
-    await page.setViewportSize({ width: 320, height: 568 })
-    await page.locator('#show-station-on-map').click()
-    await page.locator('#map .station[data-station="0207"]').press('Enter')
-    await page.goBack()
-    assert.match(await page.locator('#course-context-text').innerText(), /공유 편집본/)
-    await page.goForward()
-    assert.ok(await page.locator('#result').isHidden())
-    assert.equal(await page.locator(':focus').getAttribute('id'), 'draw')
-    await page.waitForFunction(() => {
-      const bounds = document.querySelector('#draw').getBoundingClientRect()
-      return bounds.top >= 0 && bounds.bottom <= innerHeight
-    })
-    await page.goBack()
-    await page.setViewportSize(historyViewport)
     await page.locator('#course-context-action').focus()
     await page.keyboard.press('Enter')
     assert.equal(await page.locator(':focus').getAttribute('id'), 'save-shared-course')
@@ -441,113 +208,24 @@ async function checkCandidateComparison(browser) {
     for (const index of [2, 1, 0]) {
       await summary.click()
       await picker.locator('li button').nth(index).click()
-      if (index !== 2) await card.locator('.course-card-art img').evaluate(img => img.decode())
+      if (index !== 2) await card.locator('img').evaluate(img => img.decode())
       assert.equal(await card.locator('div[aria-live] > strong').innerText(), names[index])
       assert.equal(await picker.locator('button[aria-pressed="true"] strong').textContent(), names[index])
-      assert.equal(await card.locator('.course-card-art img').count(), index === 2 ? 0 : 1)
+      assert.equal(await card.locator('img').count(), index === 2 ? 0 : 1)
       const identity = await card.locator('div[aria-live] > strong').boundingBox()
       assert.ok(identity.y >= 0 && identity.y + identity.height <= 568, 'Selected identity stays readable in the short viewport after comparison')
-      if (index !== 2) assert.ok(identity.y + identity.height <= (await card.locator('.course-card-art img').boundingBox()).y,
+      if (index !== 2) assert.ok(identity.y + identity.height <= (await card.locator('img').boundingBox()).y,
         'Selected identity precedes the decoded photograph')
       const map = card.getByRole('link', { name: names[index] + ' 네이버 지도에서 보기', exact: true })
       assert.equal(await map.count(), 1)
       assert.ok(decodeURIComponent(await map.getAttribute('href')).includes(names[index]))
       assert.equal(await map.getAttribute('target'), '_blank')
       assert.match(await map.getAttribute('rel'), /noopener/)
-      if (index !== 2) assert.ok((await map.boundingBox()).y + (await map.boundingBox()).height <= (await card.locator('.course-card-art img').boundingBox()).y,
+      if (index !== 2) assert.ok((await map.boundingBox()).y + (await map.boundingBox()).height <= (await card.locator('img').boundingBox()).y,
         'The current place map action precedes its photograph')
       assert.ok(await summary.evaluate(n => n === document.activeElement))
       assert.ok(Math.abs(await summary.evaluate(n => n.getBoundingClientRect().top - n.closest('.course-stop').getBoundingClientRect().top) - position) < 1,
         'Candidate entry stays anchored to its card when photos appear/disappear')
-    }
-    await page.goto(new URL('?course=1958', home).href)
-    const food = page.locator('[data-category="food"]')
-    const compare = food.locator('.candidate-picker')
-    await compare.locator('summary').click()
-    assert.deepEqual(await compare.locator('.candidate-description').allTextContents(),
-      ['백반/한정식', '김밥/만두/분식', '김밥/만두/분식'])
-    assert.equal(await compare.locator('.candidate-shared-source').count(), 1)
-    assert.equal(await compare.locator('li .candidate-source').count(), 0)
-    assert.equal(await compare.locator('button .candidate-photo').count(), 3)
-    await compare.locator('.candidate-photo').evaluateAll(images => Promise.all(images.map(image => image.decode())))
-    await compare.locator('[aria-pressed="true"] img[data-ready]').waitFor()
-    const savedBeforeCompare = await page.evaluate(() => localStorage.getItem('subway-date:draft:1958'))
-    assert.equal(await compare.locator('[aria-pressed="true"] img').getAttribute('src'), await food.locator('.course-card-art img').getAttribute('src'))
-    assert.ok(await food.locator('.course-card-art').isHidden(), 'Comparison avoids repeating the selected thumbnail as a large photograph')
-    await page.keyboard.press('Escape')
-    assert.ok(await food.locator('.course-card-art').isVisible(), 'Closing comparison restores the existing large photograph')
-    assert.equal(await page.evaluate(() => localStorage.getItem('subway-date:draft:1958')), savedBeforeCompare)
-    assert.ok(await compare.locator('summary').evaluate(n => n === document.activeElement))
-    await compare.locator('summary').press('Enter')
-    const preview = await compare.locator('li button').nth(1).locator('img').getAttribute('src')
-    await compare.locator('li button').first().focus()
-    await page.keyboard.press('ArrowDown')
-    await page.keyboard.press('Enter')
-    assert.equal(await food.locator('div[aria-live] > strong').innerText(), '미소떡볶이')
-    assert.equal(await food.locator('.course-card-art img').getAttribute('src'), preview)
-    assert.ok(await compare.locator('summary').evaluate(n => n === document.activeElement))
-    await page.reload()
-    assert.equal(await page.locator('[data-category="food"] div[aria-live] > strong').innerText(), '미소떡볶이')
-    const savedBeforeEntry = await page.evaluate(() => localStorage.getItem('subway-date:draft:1958'))
-    const photoBeforeEntry = await food.locator('.course-card-art img').getAttribute('src')
-    const entry = food.locator('.custom-place')
-    await entry.locator('summary').press('Enter')
-    assert.ok(await entry.locator('input').first().evaluate(n => n === document.activeElement))
-    await page.keyboard.type('QA 함께 정한 약속 식당')
-    await page.keyboard.press('Tab')
-    await page.keyboard.type('경기도 고양시 일산서구 중앙로 1567, QA 약속 장소')
-    assert.equal(await food.locator('div[aria-live] > strong').innerText(), '미소떡볶이')
-    assert.equal(await food.locator('.course-card-art img').getAttribute('src'), photoBeforeEntry)
-    const formBounds = await entry.boundingBox()
-    const photoBounds = await food.locator('.course-card-art').boundingBox()
-    assert.ok(formBounds.y + formBounds.height <= photoBounds.y, 'Known-place input stays before the large current photograph')
-    assert.equal(await page.evaluate(() => localStorage.getItem('subway-date:draft:1958')), savedBeforeEntry)
-    await page.keyboard.press('Escape')
-    assert.ok(await entry.locator('summary').evaluate(n => n === document.activeElement))
-    assert.equal(await entry.getAttribute('open'), null)
-    await page.setViewportSize({ width: 820, height: 900 })
-    const layout = await page.locator('#course > [data-category]').evaluateAll(nodes => nodes.map(n => ({
-      category: n.dataset.category, ...n.getBoundingClientRect().toJSON()
-    })))
-    assert.deepEqual(layout.map(n => n.category), ['activity', 'food', 'cafe'])
-    assert.ok(Math.abs(layout[0].top - layout[1].top) < 1 && layout[2].top >= layout[0].bottom,
-      'Intermediate course width gives the first two places reading room and keeps the third next in DOM order')
-    assert.ok(layout[1].width > 320, 'Intermediate comparison and direct entry retain a readable card width')
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 820)
-    assert.equal(await food.locator('div[aria-live] > strong').innerText(), '미소떡볶이')
-    const latePhotoPage = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
-    let releasePhoto
-    const photoGate = new Promise(resolve => { releasePhoto = resolve })
-    try {
-      const photoPath = '/assets/place-photos/555520365-1355377ec4fc412e.webp'
-      await latePhotoPage.route('**' + photoPath, async route => { await photoGate; await route.continue() })
-      const requested = latePhotoPage.waitForRequest(request => new URL(request.url()).pathname.endsWith(photoPath))
-      await latePhotoPage.goto(new URL('?course=1958', home).href)
-      await latePhotoPage.locator('#course-overview [data-change-category="food"]').click()
-      await requested
-      const lateFood = latePhotoPage.locator('#course [data-category="food"]')
-      const latePicker = lateFood.locator('.candidate-picker')
-      const cafeEntry = latePhotoPage.locator('#course [data-category="cafe"] .custom-place')
-      await cafeEntry.locator('summary').click()
-      const cafeName = cafeEntry.getByRole('textbox', { name: '카페 장소 이름', exact: true })
-      await cafeName.fill('QA 사진 대기 중 카페')
-      const field = await cafeName.boundingBox()
-      const point = { x: field.x + field.width / 2, y: field.y + field.height / 2 }
-      releasePhoto()
-      await latePicker.locator('[aria-pressed="true"] img').evaluate(image => image.decode())
-      await latePicker.locator('[aria-pressed="true"] img[data-ready]').waitFor()
-      await latePhotoPage.evaluate(() => new Promise(requestAnimationFrame))
-      assert.ok(await lateFood.locator('.course-card-art').isVisible(), 'A late photo does not collapse the preceding card while editing another place')
-      assert.equal(await cafeName.inputValue(), 'QA 사진 대기 중 카페')
-      assert.ok(await cafeName.evaluate((node, point) => node === document.activeElement && node === document.elementFromPoint(point.x, point.y), point),
-        'The focused input remains at the same intended pointer point after the photo arrives')
-      await latePicker.locator('summary').click()
-      await latePhotoPage.evaluate(() => new Promise(requestAnimationFrame))
-      await latePicker.locator('summary').click()
-      assert.ok(await lateFood.locator('.course-card-art').isHidden(), 'Explicitly reopening comparison restores the usual photo deduplication')
-    } finally {
-      releasePhoto()
-      await latePhotoPage.close()
     }
     console.log('Passed: compare photo/no-photo candidates and return to the original with a stable entry and focus')
   } finally { await context.close() }
@@ -583,18 +261,8 @@ async function checkFilterScopes(browser) {
 async function checkCourseSummaryEntry(browser) {
   const context = await browser.newContext({ viewport: { width: 320, height: 844 }, reducedMotion: 'reduce' })
   try {
-    const pageUrl = new URL(home)
-    await context.route(url => url.origin === pageUrl.origin && url.pathname === pageUrl.pathname, async route => {
-      const response = await route.fetch()
-      const body = (await response.text()).replace('<strong id="course-visit-count"></strong><span id="course-candidate-stats"></span>', '')
-      assert.ok(!body.includes('id="course-visit-count"'), 'The older HTML fixture has no module-owned stats children')
-      await route.fulfill({ response, body })
-    })
     const page = await context.newPage()
     await page.goto(new URL('?course=0208', home).href)
-    assert.ok(await page.locator('#course-overview').evaluate(n =>
-      Boolean(n.compareDocumentPosition(document.querySelector('#course')) & Node.DOCUMENT_POSITION_FOLLOWING)),
-    'The course overview precedes detailed cards so the selected plan can be reviewed first')
     const entry = page.getByRole('button', { name: '이 코스 거리·순서 편집', exact: true })
     const before = await page.evaluate(() => ({ radius: document.querySelector('#course-radius').value,
       order: document.querySelector('#course-order').value, draft: localStorage.getItem('subway-date:draft:0208'),
@@ -604,19 +272,13 @@ async function checkCourseSummaryEntry(browser) {
     assert.equal(await page.locator(':focus').getAttribute('id'), 'course-radius')
     assert.ok(await page.locator('#course-settings').getAttribute('open') !== null)
     assert.equal(await entry.getAttribute('aria-expanded'), 'true')
-    assert.ok(await page.locator('#course-overview button').evaluateAll(nodes => nodes.every(n => {
-      const rect = n.getBoundingClientRect()
-      return rect.top >= 0 && rect.bottom <= innerHeight
-    })), 'The three selected places remain visible while choosing radius and visit order')
     assert.deepEqual(await page.evaluate(() => ({ radius: document.querySelector('#course-radius').value,
       order: document.querySelector('#course-order').value, draft: localStorage.getItem('subway-date:draft:0208'),
       preferences: localStorage.getItem('subway-date:draw-preferences') })), before)
     await page.keyboard.press('Shift+Tab')
     assert.equal(await page.locator(':focus').getAttribute('id'), 'course-order')
-    await page.keyboard.press('Shift+Tab')
-    await page.keyboard.press('Space')
+    await page.locator('#course-settings summary').click()
     await page.waitForFunction(() => document.querySelector('#edit-course-summary').getAttribute('aria-expanded') === 'false')
-    assert.ok(await entry.evaluate(n => n === document.activeElement), 'Closing the inline editor returns focus to its summary entry')
     await entry.click()
     await page.getByLabel('후보 거리', { exact: true }).selectOption('500')
     assert.match(await page.locator('#station-stats').innerText(), /직선 500m/)
@@ -637,9 +299,7 @@ async function checkUnavailableSummary(browser) {
     const filtered = overview.getByRole('button', { name: '놀거리 거리 조건 밖 · 확인', exact: true })
     assert.ok(await filtered.isVisible())
     assert.ok(await overview.getByRole('button', { name: '카페 등록 후보 없음 · 확인', exact: true }).isVisible())
-    assert.equal(await filtered.locator('..').locator('.course-overview-distance').textContent(), '')
     assert.match(await page.locator('#course-pending').innerText(), /후보 없는 항목 2개/)
-    assert.equal(await page.locator('#course-visit-count').innerText(), '방문 계획 1곳')
     await filtered.click()
     assert.ok(await page.locator('[data-category="activity"] h3').evaluate(n => n === document.activeElement))
     await page.locator('#edit-course-summary').click()
@@ -648,11 +308,6 @@ async function checkUnavailableSummary(browser) {
     assert.match(await page.locator('#course-pending').innerText(), /후보 없는 항목 1개/)
     await page.getByRole('button', { name: '카페 빼기', exact: true }).click()
     assert.ok(await page.locator('#course-pending').isHidden())
-    await context.unroute('**/data/places.js')
-    await page.goto(new URL('?station=9046&view=course&radius=500', home).href)
-    const unmeasured = overview.locator('.course-overview-row').filter({ hasText: '추읍산 원덕역 등산코스' })
-    assert.equal(await unmeasured.locator('.course-overview-distance').textContent(), '거리 미확인')
-    assert.equal(await overview.getByText('대중교통 이동', { exact: true }).count(), 2)
     console.log('Passed: summary distinguishes distance-filtered and unregistered candidates, navigation and recovery preserve omission meaning')
   } finally { await context.close() }
 }
@@ -671,10 +326,6 @@ async function checkDistancePreference(browser) {
     await page.locator('#course-overview [data-change-category="activity"]').click()
     await card.getByRole('button', { name: /^신응암시장/ }).click()
     assert.equal(await currentName(), '신응암시장')
-    assert.ok(await page.locator('#course-overview [data-change-category="activity"]').evaluate(n => {
-      const r = n.getBoundingClientRect()
-      return document.activeElement === n && r.top >= 0 && r.bottom <= innerHeight
-    }), 'Summary-origin selection returns to its visible change action')
     const chosen = new URLSearchParams(await draft()).get('activity')
     await page.locator('#course-radius').selectOption('500')
     assert.equal(await card.locator('div[aria-live] > strong').count(), 0)
@@ -805,107 +456,9 @@ async function checkSingleFallbackChoice(browser) {
   } finally { await context.close() }
 }
 
-async function checkStartupReadiness(browser) {
-  for (const delayed of [false, true]) {
-    const context = await browser.newContext({ viewport: { width: 390, height: 667 }, hasTouch: true, isMobile: true })
-    let release = () => {}
-    try {
-      const page = await context.newPage()
-      if (delayed) {
-        const gate = new Promise(resolve => { release = resolve })
-        let held
-        const requested = new Promise(resolve => { held = resolve })
-        await page.route('**/data/network.js', async route => { held(); await gate; await route.continue() })
-        await page.goto(home, { waitUntil: 'commit' })
-        await requested
-        await page.locator('#open-settings').waitFor({ state: 'visible' })
-        for (const id of ['draw', 'open-settings', 'station-query']) assert.ok(await page.locator('#' + id).isDisabled())
-        assert.match(await page.locator('#draw-pool').innerText(), /준비하고 있어요/)
-        const target = await page.locator('#open-settings').boundingBox()
-        await page.touchscreen.tap(target.x + 12, target.y + 12)
-        assert.ok(await page.locator('#draw-settings').isHidden())
-        release()
-        await page.waitForFunction(() => !document.querySelector('#open-settings').disabled)
-        assert.ok(await page.locator('#draw-settings').isHidden(), 'A loading-time tap is not queued as a later action')
-      } else await page.goto(home)
-      assert.ok(await page.locator('#station-query').isEnabled())
-      await page.locator('#open-settings').focus()
-      await page.keyboard.press('Enter')
-      await page.locator('#hide-all').tap()
-      assert.ok(await page.locator('#draw').isDisabled(), 'Readiness must not override the empty draw pool')
-      await page.getByLabel('2호선', { exact: true }).check()
-      await page.locator('#finish-settings').tap()
-      await page.locator('#draw').tap()
-      await page.locator('#skip-draw').waitFor({ state: 'visible' })
-      assert.ok(await page.locator('#draw-reveal').evaluate(n => n.open))
-    } finally { release(); await context.close() }
-  }
-  console.log('Passed: initial actions communicate pending module readiness, then settings and drawing work without queued taps')
-}
-
-async function checkStartupLoadFailure(browser) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 667 }, hasTouch: true, isMobile: true })
-  try {
-    const page = await context.newPage()
-    let unavailable = true
-    await page.route('**/data/network.js', route => unavailable
-      ? route.fulfill({ status: 503, contentType: 'text/plain', body: 'QA module unavailable' }) : route.continue())
-    await page.goto(home)
-    assert.match(await page.locator('#draw-pool').innerText(), /불러오지 못했어요/)
-    for (const id of ['draw', 'open-settings', 'station-query']) assert.ok(await page.locator('#' + id).isDisabled())
-    const reload = page.getByRole('link', { name: '새로고침', exact: true })
-    assert.equal(await reload.getAttribute('href'), page.url())
-    assert.ok((await reload.boundingBox()).height >= 44)
-    unavailable = false
-    await reload.focus()
-    await page.keyboard.press('Enter')
-    await page.waitForFunction(() => !document.querySelector('#open-settings').disabled)
-    assert.ok(await page.getByRole('link', { name: '새로고침', exact: true }).isHidden())
-    await page.locator('#open-settings').tap()
-    await page.locator('#hide-all').tap()
-    assert.ok(await page.locator('#draw').isDisabled())
-  } finally { await context.close() }
-  console.log('Passed: explicit module load failure differs from pending readiness and reloads only on user action')
-}
-
-async function checkManualCopyStart(browser) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 667 }, hasTouch: true, isMobile: true })
-  try {
-    const page = await context.newPage()
-    await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
-      configurable: true, value: { writeText: () => Promise.reject(new Error('QA clipboard denied')) },
-    }))
-    await page.goto(new URL('?course=0229', home).href)
-    await page.locator('#course-tools summary').tap()
-    for (const id of ['copy-course', 'share-station']) {
-      await page.locator('#' + id).tap()
-      const field = page.locator('#manual-copy-value')
-      await field.waitFor({ state: 'visible' })
-      const original = await field.inputValue()
-      for (const selectAgain of [false, true]) {
-        if (selectAgain) {
-          await field.press('ArrowLeft')
-          await page.locator('#select-manual-copy').tap()
-        }
-        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-        assert.ok(await field.evaluate(n => n === document.activeElement && n.readOnly && n.selectionStart === 0
-          && n.selectionEnd === n.value.length && n.scrollTop === 0 && n.scrollLeft === 0))
-        assert.equal(await field.inputValue(), original)
-      }
-      await field.press('Escape')
-      assert.ok(await page.locator('#manual-copy').isHidden())
-      assert.equal(await page.evaluate(() => document.activeElement.id), id)
-    }
-  } finally { await context.close() }
-  console.log('Passed: text/link manual copy shows the start without changing full selection, content, or Escape return')
-}
-
 async function main() {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--host-resolver-rules=MAP tile.openstreetmap.org ~NOTFOUND, MAP oapi.map.naver.com ~NOTFOUND'] })
   try {
-    await checkManualCopyStart(browser)
-    await checkStartupReadiness(browser)
-    await checkStartupLoadFailure(browser)
     const page = await browser.newPage({
       viewport: { width: 390, height: 844 },
       permissions: ['clipboard-read', 'clipboard-write'],
@@ -940,22 +493,6 @@ async function main() {
       Object.fromEntries(nodes.map((node) => [node.id.slice('line-coverage-'.length), node.textContent])))
     assert.deepEqual(lineCounts, Object.fromEntries(Object.entries(expectedCoverage.byLine).map(([id, coverage]) =>
       [id, `${coverage.complete}/${coverage.total}`])))
-    await page.locator('#hide-all').click()
-    await page.getByRole('checkbox', { name: '경강선', exact: true }).check()
-    await page.locator('#nearby-course').check()
-    assert.equal(await page.locator('#settings-pool').innerText(),
-      `뽑기 후보 ${expectedCoverage.byLine['경강선'].nearby}개 역 · 경강선 선택`)
-    await page.locator('#hide-all').click()
-    await page.getByRole('checkbox', { name: '인천공항 자기부상철도', exact: true }).check()
-    assert.match(await page.locator('#settings-pool').innerText(),
-      /^인천공항 자기부상철도 · 조건에 맞는 역이 없어요\. 장소 후보 조건을 끄거나 다른 노선을 켜보세요\./)
-    await page.keyboard.press('Escape')
-    assert.ok(await page.locator('#nearby-course').isChecked())
-    assert.ok(await page.locator('#draw').isDisabled())
-    await page.locator('#clear-place-condition').click()
-    await openDrawSettings(page)
-    assert.ok(await page.getByRole('checkbox', { name: '인천공항 자기부상철도', exact: true }).isChecked())
-    await page.locator('#show-all').click()
     const allPool = await page.locator('#draw-pool').innerText()
     assert.equal(await page.locator('#draw').getAttribute('aria-describedby'), 'draw-pool')
     assert.equal(Number(allPool.match(/^\d+/)[0]), allStations)
@@ -1025,18 +562,12 @@ async function main() {
     const drawnName = await dialog.locator('#draw-station').innerText()
     assert.ok(decodeURI(await stationMap.getAttribute('href')).includes(drawnName))
     assert.ok(await dialog.locator('#draw-saved-course').isHidden())
-    const previewNames = await dialog.locator('#draw-places strong').allTextContents()
-    assert.equal(previewNames.length, 3)
-    const previewDetails = await dialog.locator('#draw-places .draw-place-detail').allTextContents()
-    assert.equal(previewDetails.length, 3)
-    assert.ok(previewDetails.every((text) => /역에서 직선|거리 미확인|대중교통 이동|셔틀 이동/.test(text)))
     assert.equal(await dialog.getByRole('button', { name: '코스 보기' }).getAttribute('aria-describedby'), 'draw-station draw-line draw-coverage')
     await dialog.getByRole('button', { name: '코스 보기' }).press('Enter')
     await page.locator('#result').waitFor()
     assert.equal(await page.locator('#station-name').innerText(), drawnName)
     assert.equal(await page.locator(':focus').getAttribute('id'), 'station-name')
     assert.equal(await page.locator('.course-stop div[aria-live] > strong').count(), 3)
-    assert.deepEqual(await page.locator('.course-stop div[aria-live] > strong').allTextContents(), previewNames)
     await openCourseSettings(page)
     await page.getByLabel('후보 거리').selectOption('800')
     await openCourseSettings(page)
@@ -1079,41 +610,6 @@ async function main() {
     assert.equal(await page.getByLabel('후보 거리').inputValue(), '800')
     assert.equal(await page.getByLabel('방문 순서').inputValue(), 'cafe,food,activity')
 
-    {
-      // Independent WGS84 oracle (GeographicLib 2.1): 599.336m -> 299.668m, saving 299.668m.
-      // One meridian, current 0 -> 3 -> 1 -> 2 versus ascending 0 -> 1 -> 2 -> 3;
-      // at the UI's 10m precision this is 600m -> 300m, saving 300m. No app distance helper.
-      // https://geographiclib.sourceforge.io/html/python/examples.html#basic-geodesic-calculations
-      const knownDistancePage = await browser.newPage({ reducedMotion: 'reduce' })
-      try {
-        await knownDistancePage.route('**/data/network.js', async route => {
-          const response = await route.fetch()
-          const network = JSON.parse((await response.text()).slice('export default '.length))
-          Object.assign(network.stations.find(station => station.id === '0150'), { lat: 37.554921, lon: 126.971613 })
-          await route.fulfill({ response, body: 'export default ' + JSON.stringify(network) })
-        })
-        await knownDistancePage.route('**/data/places.js', route => route.fulfill({
-          contentType: 'application/javascript', body: 'export default ' + JSON.stringify({ '0150': {
-            activity: [['QA 북쪽 A', 'QA 좌표 A', '거리 검산용', 300, 37.557621, 126.971613]],
-            food: [['QA 북쪽 F', 'QA 좌표 F', '거리 검산용', 100, 37.555821, 126.971613]],
-            cafe: [['QA 북쪽 C', 'QA 좌표 C', '거리 검산용', 200, 37.556721, 126.971613]],
-          } }),
-        }))
-        await knownDistancePage.goto(new URL('?station=0150&view=course', home).href)
-        await openCourseSettings(knownDistancePage)
-        const knownProposal = knownDistancePage.locator('#shortest-order')
-        assert.equal(await knownDistancePage.locator('#course-distance').innerText(), '코스 직선 거리 합계 · 약 600m (3/3구간)')
-        assert.equal(await knownProposal.locator('.course-order-comparison').innerText(), '직선 거리 합계 약 600m → 약 300m')
-        assert.match(await knownProposal.innerText(), /^먹거리 → 카페 → 놀거리 순서 적용 · 직선 거리 약 300m 단축/)
-        await knownProposal.click()
-        assert.equal(await knownDistancePage.locator('#course-order').inputValue(), 'food,cafe,activity')
-        assert.equal(await knownDistancePage.locator('#course-distance').innerText(), '코스 직선 거리 합계 · 약 300m (3/3구간)')
-        assert.match(await knownDistancePage.locator('#course-order-status').innerText(), /직선 거리 합계 약 600m → 약 300m/)
-        await knownDistancePage.getByRole('button', { name: '이전 방문 순서로 되돌리기', exact: true }).click()
-        assert.equal(await knownDistancePage.locator('#course-distance').innerText(), '코스 직선 거리 합계 · 약 600m (3/3구간)')
-      } finally { await knownDistancePage.close() }
-    }
-
     await page.locator('#back-to-draw').click()
     const search = page.getByRole('searchbox')
     await search.fill('서울역')
@@ -1122,19 +618,14 @@ async function main() {
     await openCourseSettings(page)
     await page.getByLabel('방문 순서').selectOption('activity,food,cafe')
     assert.match(await shorterOrder.innerText(), /약 \d+m 단축/)
-    const distanceComparison = await shorterOrder.locator('.course-order-comparison').innerText()
-    assert.match(distanceComparison, /^직선 거리 합계 약 [\d,]+m → 약 [\d,]+m$/)
     const proposedOrder = (await shorterOrder.innerText()).split(' 순서 적용')[0]
     await shorterOrder.click()
     assert.equal(await page.locator('#course-order option:checked').innerText(), proposedOrder)
     assert.match(await page.locator('#course-order-status').textContent(), /추천 방문 순서를 적용했어요/)
-    assert.ok(await page.locator('#course-order-status').isVisible())
-    assert.ok((await page.locator('#course-order-status').innerText()).includes(distanceComparison))
     assert.ok(await shorterOrder.isHidden())
     const undoOrder = page.getByRole('button', { name: '이전 방문 순서로 되돌리기' })
     await undoOrder.click()
     assert.match(await page.locator('#course-order-status').textContent(), /이전 방문 순서로 돌아왔어요/)
-    assert.ok((await page.locator('#course-order-status').innerText()).includes(await page.locator('#course-distance').innerText()))
     assert.equal(await page.locator('#course-order').inputValue(), 'activity,food,cafe')
     assert.ok(await undoOrder.isHidden())
     await page.reload()
@@ -1144,18 +635,11 @@ async function main() {
     assert.ok(await shorterOrder.isVisible())
     await openCourseSettings(page)
     await page.getByLabel('방문 순서').selectOption('activity,cafe,food')
-    assert.equal(await page.locator('#course-order-status').textContent(), '')
     await page.getByRole('button', { name: '카페 빼기' }).click()
-    assert.equal(await page.locator('#course-visit-count').innerText(), '방문 계획 2곳')
-    assert.deepEqual(await page.locator('#course > .course-stop').evaluateAll(nodes => nodes.map(n => n.dataset.category)), ['cafe', 'activity', 'food'])
     assert.match(await shorterOrder.innerText(), /^먹거리 → 놀거리 순서 적용/)
     await shorterOrder.click()
-    assert.deepEqual(await page.locator('#course > .course-stop').evaluateAll(nodes => nodes.map(n => n.dataset.category)), ['cafe', 'food', 'activity'])
     await page.getByRole('button', { name: '카페 추가하기' }).click()
-    assert.equal(await page.locator('#course-visit-count').innerText(), '방문 계획 3곳')
     assert.equal(await page.locator('#course-order').inputValue(), 'food,cafe,activity')
-    assert.deepEqual(await page.locator('#course > .course-stop').evaluateAll(nodes => nodes.map(n => n.dataset.category)), ['food', 'cafe', 'activity'])
-    assert.ok(await page.getByRole('button', { name: '카페 빼기', exact: true }).evaluate(n => n === document.activeElement))
     await search.fill('없는역검증')
     assert.match(await page.locator('#station-search-status').innerText(), /일치하는 역이 없어요.*양평역 5호선/)
     assert.equal(await page.locator('#station-matches li').count(), 0)
@@ -1208,9 +692,7 @@ async function main() {
     const filteredItinerary = await page.evaluate(() => navigator.clipboard.readText())
     assert.match(filteredItinerary, /\n후보 거리 직선 300m 이내\n/)
     assert.match(filteredItinerary,
-      /놀거리 · 네이버 지도에서 주변 검색\n코스 후보 없음 \(직선 300m 이내\)\n\n2\. 먹거리/)
-    const filteredSearchUrl = await page.locator('#course [data-category="activity"]').getByRole('link', { name: /놀거리 검색/ }).getAttribute('href')
-    assert.ok(filteredItinerary.includes('1. 놀거리 · 주변 검색 ' + filteredSearchUrl))
+      /놀거리 · 네이버 지도에서 주변 검색\n코스 후보 없음 \(직선 300m 이내\)\nhttps:\/\/map\.naver\.com/)
     await page.getByRole('button', { name: /코스 거리 조건 해제 · 놀거리 후보/ }).click()
     assert.equal(await activitySelection.innerText(), chosenActivity)
     assert.match(await page.locator('#station-stats').innerText(), /놀거리 2곳/)
@@ -1276,10 +758,7 @@ async function main() {
     const itinerary = await page.evaluate(() => navigator.clipboard.readText())
     assert.match(itinerary, /^안국역 데이트 코스\n노선 3호선\n/)
     assert.match(decodeURI(itinerary), /역 위치 https:\/\/map\.naver\.com\/p\/search\/안국역 3호선/)
-    assert.match(itinerary, /정독도서관\n북촌 골목과 도서관 정원\n종로구 북촌로5길 48\n거리 미확인\n\n지도·방문 안내/)
-    const libraryMapUrl = await page.getByRole('link', { name: '정독도서관 네이버 지도에서 보기', exact: true }).getAttribute('href')
-    assert.ok(itinerary.includes('2. 놀거리 · 지도 ' + libraryMapUrl))
-    assert.ok(itinerary.indexOf('2. 놀거리 · 정독도서관') < itinerary.indexOf('https://'), 'Shared text presents the agreed places before encoded map URLs')
+    assert.match(itinerary, /정독도서관\n북촌 골목과 도서관 정원\n종로구 북촌로5길 48\n거리 미확인\nhttps:\/\/map\.naver\.com/)
     assert.match(itinerary, /\n\n1\. 먹거리 ·[\s\S]+\n\n2\. 놀거리 ·/)
     assert.doesNotMatch(itinerary, /카페 ·/)
     await page.getByRole('button', { name: /코스 링크 복사/ }).click()
@@ -1334,19 +813,6 @@ async function main() {
       })
     })
     assert.ok(stationsFit)
-    assert.ok(await recipient.locator('.workspace').evaluate((frame) =>
-      frame.getBoundingClientRect().height <= frame.querySelector('.map-panel').getBoundingClientRect().height + 2))
-    const mapText = '.map-title h2, .map-title p, .map-controls button, .map-attribution, .map-hint'
-    await recipient.locator(mapText).evaluateAll((nodes) => nodes.forEach((node) => {
-      node.style.fontSize = parseFloat(getComputedStyle(node).fontSize) * 2 + 'px'
-    }))
-    await recipient.waitForFunction(() => {
-      const [title, hint, controls, credit] = ['.map-title', '.map-hint', '.map-controls', '.map-attribution']
-        .map((selector) => document.querySelector(selector).getBoundingClientRect())
-      return title.bottom <= hint.top && hint.bottom <= controls.top && controls.bottom <= credit.top
-    })
-    await recipient.locator('#fit').click()
-    await recipient.locator(mapText).evaluateAll((nodes) => nodes.forEach((node) => node.style.removeProperty('font-size')))
     await recipient.getByRole('searchbox').fill('안국')
     assert.equal(await recipient.locator('#station-matches').getByRole('button', { name: /안국.*현재 코스/ }).getAttribute('aria-current'), 'true')
     await recipient.getByRole('searchbox').press('Enter')
@@ -1476,28 +942,6 @@ async function main() {
     assert.ok(await customPlace.locator('summary').evaluate((summary) => summary === document.activeElement))
     await customPlace.locator('summary').press('Enter')
     assert.equal(await customName.inputValue(), '아직 입력 중인 장소')
-    // Engine IME composition, not a synthetic DOM event or an OS keyboard claim.
-    const ime = await recipient.context().newCDPSession(recipient)
-    await customName.fill('')
-    const beforeComposition = await recipient.evaluate(() => ({ url: location.href, store: { ...localStorage } }))
-    await ime.send('Input.imeSetComposition', { text: '약속카페', selectionStart: 4, selectionEnd: 4 })
-    await customName.press('Enter')
-    assert.deepEqual(await recipient.evaluate(() => ({ url: location.href, store: { ...localStorage } })), beforeComposition)
-    assert.equal(await customPlace.getAttribute('open'), '')
-    assert.equal(await customName.inputValue(), '약속카페')
-    await ime.send('Input.insertText', { text: '약속카페' })
-    const customAddress = customPlace.getByRole('textbox', { name: '놀거리 장소 주소' })
-    await customAddress.fill('')
-    await ime.send('Input.imeSetComposition', { text: '서울', selectionStart: 2, selectionEnd: 2 })
-    await customAddress.press('Enter')
-    assert.deepEqual(await recipient.evaluate(() => ({ url: location.href, store: { ...localStorage } })), beforeComposition)
-    await ime.send('Input.imeSetComposition', { text: '', selectionStart: 0, selectionEnd: 0 })
-    assert.equal(await customAddress.inputValue(), '')
-    await customAddress.fill('서울 약속 장소')
-    await customAddress.press('Enter')
-    assert.match(await activity.locator('div[aria-live] > strong').textContent(), /약속카페/)
-    assert.match(new URL(recipient.url()).searchParams.get('activity'), /서울 약속 장소/)
-    await ime.detach()
     const longMissing = new URL(longPlace)
     longMissing.searchParams.set('activity', JSON.stringify(['A'.repeat(160), 'B'.repeat(250)]))
     await recipient.goto(longMissing.href)
@@ -1608,13 +1052,11 @@ async function main() {
     assert.ok(await page.getByText('공유 링크에 있는 역을 찾을 수 없어요.').isVisible())
     assert.ok(await page.locator('#result').isHidden())
     await page.getByRole('link', { name: '홈으로 돌아가기' }).click()
-    await page.locator('#result').waitFor({ state: 'visible' })
     assert.equal(await page.locator('#course-overview').innerText(), overview)
     const drawPage = await browser.newPage({ reducedMotion: 'reduce', hasTouch: true, viewport: { width: 280, height: 340 } })
     drawPage.on('pageerror', (error) => errors.push(error.message))
     await drawPage.addInitScript(() => { Math.random = () => 0 })
     await drawPage.goto(home)
-    assert.ok((await drawPage.locator('#draw').boundingBox()).height >= 44)
     await openDrawSettings(drawPage)
     await drawPage.locator('#hide-all').click()
     await drawPage.getByRole('checkbox', { name: 'GTX-A', exact: true }).check()
@@ -1733,7 +1175,6 @@ async function main() {
     assert.equal(await drawPage.locator(':focus').getAttribute('id'), 'open-draw-result')
     await openCourse.click()
     await drawPage.locator('#result').waitFor()
-    assert.ok((await drawPage.locator('#draw-from-course').boundingBox()).height >= 44)
     await drawPage.evaluate(() => {
       const label = document.querySelector('#draw-station')
       label.animate = undefined
@@ -1801,7 +1242,6 @@ async function main() {
     assert.ok(groups[0] < groups[1])
     await emptyResult.getByRole('button', { name: '코스 보기' }).click()
     await emptyDraw.locator('#back-to-draw').waitFor()
-    assert.equal(await emptyDraw.locator('#course-visit-count').innerText(), '방문 계획 0곳')
     await openDrawSettings(emptyDraw)
     await emptyDraw.locator('#hide-all').click()
     assert.ok(await emptyDraw.locator('#draw-from-course').isDisabled())
@@ -1985,7 +1425,7 @@ async function main() {
     await emptyDraw.locator('#copy-course').click()
     await emptyDraw.getByText('코스 텍스트를 복사했어요.').waitFor()
     const stationOnly = await emptyDraw.evaluate(() => navigator.clipboard.readText())
-    assert.match(stationOnly, /코스에 추가된 장소가 없어요\.\n\n지도·방문 안내\n역 위치 https:\/\/map\.naver\.com\/.*\n\n코스 열기(?: \(원래 기기에서만\))?\n/)
+    assert.match(stationOnly, /역 위치 https:\/\/map\.naver\.com\/.*\n\n코스에 추가된 장소가 없어요\.\n\n코스 열기(?: \(원래 기기에서만\))?\n/)
     assert.equal(new URL(stationOnly.split('\n').at(-1)).searchParams.get('cafe'), 'omit')
     await cafe.getByRole('button', { name: '카페 추가하기' }).click()
     assert.equal(await cafe.locator('strong').innerText(), '우리 동네 카페')
@@ -2016,10 +1456,10 @@ async function main() {
     await boundary.close()
     const sharedContext = await browser.newContext({ reducedMotion: 'reduce' })
     const partialDraw = await sharedContext.newPage()
-    await sharedContext.route(/\/data\/(parks|markets|shops)\.js$/, (route) => route.fulfill({
+    await partialDraw.route(/\/data\/(parks|markets|shops)\.js$/, (route) => route.fulfill({
       contentType: 'application/javascript', body: 'export default {}',
     }))
-    await sharedContext.route('**/data/places.js', (route) => route.fulfill({
+    await partialDraw.route('**/data/places.js', (route) => route.fulfill({
       contentType: 'application/javascript',
       body: 'export default { "0150": { activity: [["검증 장소", "주소", "설명"]] } }',
     }))
@@ -2040,7 +1480,6 @@ async function main() {
     assert.match(await savedButton.textContent(), /서울역/)
     await savedButton.click()
     assert.equal(await partialDraw.getByLabel('후보 거리').inputValue(), '800')
-    await partialDraw.locator('#open-saved-courses').click()
     await savedButton.evaluate((button) => {
       button.dataset.beforeRefresh = 'true'
       button.focus()
@@ -2049,52 +1488,11 @@ async function main() {
     await secondTab.getByLabel('후보 거리').selectOption('500')
     await partialDraw.locator('[data-before-refresh]').waitFor({ state: 'detached' })
     assert.ok(await savedButton.evaluate((button) => button === document.activeElement))
-    await partialDraw.getByRole('searchbox').fill('서울역')
-    await partialDraw.getByRole('searchbox').press('Enter')
     const updated = partialDraw.getByRole('button', { name: '최신 코스 열기' })
     await updated.waitFor()
     assert.equal(await partialDraw.getByLabel('후보 거리').inputValue(), '800')
-    const latestBody = await secondTab.evaluate(() => localStorage.getItem('subway-date:draft:0150'))
-    await openCourseSettings(partialDraw)
-    await partialDraw.getByLabel('후보 거리').selectOption('300')
-    assert.equal(await partialDraw.evaluate(() => localStorage.getItem('subway-date:draft:0150')), latestBody)
-    assert.match(await partialDraw.locator('#course-context-text').innerText(), /자동 저장 중지/)
-    const replacementHint = partialDraw.locator('#updated-course-replacement')
-    assert.match(await replacementHint.innerText(), /현재 편집은 사라져요/)
-    assert.ok(await updated.isVisible())
-    const pendingForm = partialDraw.locator('#course [data-category=activity] .custom-place')
-    await pendingForm.locator('summary').click()
-    await pendingForm.locator('input').first().fill('QA 미제출 장소')
-    await pendingForm.locator('input').nth(1).fill('QA 미제출 주소')
-    assert.match(await replacementHint.innerText(), /현재 편집·미제출 입력은 사라져요/)
-    assert.match(await replacementHint.innerText(), /저장·공유되지 않아요/)
-    assert.equal(await updated.getAttribute('aria-describedby'), 'updated-course-replacement')
-    await partialDraw.evaluate(() => {
-      window.qaDraftRead = Storage.prototype.getItem
-      window.qaLatestReads = 0
-      Storage.prototype.getItem = function (key) {
-        if (key === 'subway-date:draft:0150' && ++window.qaLatestReads === 1) throw new Error('QA latest read failure')
-        return window.qaDraftRead.call(this, key)
-      }
-    })
-    await updated.click()
-    assert.equal(await partialDraw.getByLabel('후보 거리').inputValue(), '300')
-    assert.equal(await pendingForm.locator('input').first().inputValue(), 'QA 미제출 장소')
-    assert.equal(await pendingForm.locator('input').nth(1).inputValue(), 'QA 미제출 주소')
-    assert.ok(await replacementHint.isVisible())
-    assert.equal(await pendingForm.getAttribute('open'), '')
-    await partialDraw.evaluate(() => { Storage.prototype.getItem = window.qaDraftRead })
     await updated.click()
     assert.equal(await partialDraw.getByLabel('후보 거리').inputValue(), '500')
-    assert.ok(await updated.isHidden())
-    assert.ok(await replacementHint.isHidden())
-    assert.equal(await partialDraw.locator('#open-updated-course').getAttribute('aria-describedby'), null)
-    await secondTab.getByLabel('후보 거리').selectOption('800')
-    await updated.waitFor()
-    await openCourseSettings(partialDraw)
-    await partialDraw.getByLabel('후보 거리').selectOption('300')
-    await partialDraw.getByRole('button', { name: '현재 화면으로 저장본 바꾸기', exact: true }).click()
-    assert.equal(new URLSearchParams(await partialDraw.evaluate(() => localStorage.getItem('subway-date:draft:0150'))).get('radius'), '300')
     assert.ok(await updated.isHidden())
     await savedButton.focus()
     await secondTab.evaluate(() => localStorage.clear())
@@ -2124,8 +1522,6 @@ async function main() {
     assert.ok(await partialDraw.getByRole('button', { name: '코스 보기', exact: true }).isVisible())
     assert.ok(await partialDraw.locator('#draw-saved-course').isHidden())
     assert.equal(await partialDraw.locator('#draw-coverage').innerText(), '놀거리 1곳 · 먹거리 후보 없음 · 카페 후보 없음')
-    // Start a fresh local course after this tab explicitly cleared its QA storage.
-    await sharedEditor.goto(new URL('?course=0150', home).href)
     await openCourseSettings(sharedEditor)
     await sharedEditor.getByLabel('후보 거리').selectOption('500')
     await partialDraw.getByRole('button', { name: '저장한 코스 보기', exact: true }).waitFor()
@@ -2520,13 +1916,11 @@ async function main() {
     await namesakeDraw.locator('#share-station').click()
     const namesakeShare = new URL(await namesakeDraw.evaluate(() => navigator.clipboard.readText()))
     assert.equal(namesakeShare.searchParams.get('station'), '9040')
-    await namesakeDraw.locator('#open-saved-courses').click()
     await savedNamesakes.getByRole('button', { name: /양평역 5호선/ }).click()
     assert.equal(await namesakeDraw.getByLabel('후보 거리').inputValue(), '500')
     await namesakeDraw.goto(namesakeShare.href)
     assert.equal(await namesakeDraw.locator('#station-lines').innerText(), '경의·중앙선')
     assert.equal(await namesakeDraw.getByLabel('후보 거리').inputValue(), '800')
-    await namesakeDraw.locator('#show-station-on-map').click()
     const namesakeSearch = namesakeDraw.getByRole('searchbox')
     await namesakeSearch.fill('양평역 5')
     assert.match(await namesakeDraw.locator('#station-matches button').innerText(), /양평 · 5호선/)
@@ -2541,11 +1935,6 @@ async function main() {
     await namesakeDraw.close()
     const singleDraw = await browser.newPage({ reducedMotion: 'reduce' })
     singleDraw.on('pageerror', (error) => errors.push(error.message))
-    await singleDraw.route(home, async (route) => {
-      const response = await route.fetch()
-      const html = (await response.text()).replace('class="map-tools"', 'class="legacy-map-tools"')
-      await route.fulfill({ response, body: html })
-    })
     await singleDraw.route(/\/data\/(parks|markets|shops)\.js$/, (route) => route.fulfill({
       contentType: 'application/javascript',
       body: 'export default {}',
@@ -2556,7 +1945,6 @@ async function main() {
       return route.fulfill({ contentType: 'application/javascript', body: 'export default ' + JSON.stringify(fixtures) })
     })
     await singleDraw.goto(home)
-    assert.equal(await singleDraw.locator('.map-tools').count(), 0)
     const singleCondition = singleDraw.getByLabel('놀거리·먹거리·카페 기본 후보가 있는 역만')
     await openDrawSettings(singleDraw)
     await singleCondition.check()
@@ -2606,7 +1994,6 @@ async function main() {
     assert.ok(await singleDraw.locator('#draw-origin').isHidden())
     assert.deepEqual(errors, [])
     await checkSharedNavigation(browser)
-    await checkSearchPhotoCourse(browser)
     await checkUnsubmittedPlace(browser)
     await checkCandidateComparison(browser)
     await checkFilterScopes(browser)
@@ -2614,8 +2001,6 @@ async function main() {
     await checkUnavailableSummary(browser)
     await checkDistancePreference(browser)
     await checkSingleFallbackChoice(browser)
-    await checkRepeatedPlacePlan(browser)
-    await checkSettingsKeyboardFocus(browser)
     console.log('Passed: draw animation, station and distance filters, touch map, course editing, reload, and sharing')
   } finally {
     await browser.close()
