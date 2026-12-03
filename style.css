@@ -748,19 +748,21 @@ footer { padding: 15px 0 23px; }
   content: ''; position: absolute; inset-inline: 0; top: 50%; height: calc(54px * var(--s)); translate: 0 -50%;
   background: #f8eac2; opacity: .35;
 }
+.reel-window {
+  position: absolute; inset: 0;
+  mask-image: linear-gradient(to bottom,
+    rgb(0 0 0 / 25%) calc(50% - 40px * var(--s)), black calc(50% - 19px * var(--s)),
+    black calc(50% + 19px * var(--s)), rgb(0 0 0 / 25%) calc(50% + 40px * var(--s)));
+}
 .slot-names {
   position: absolute; top: 50%; inset-inline: 0; transform: translateY(-50%);
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding-inline: calc(4px * var(--s));
 }
-.slot-names p { block-size: calc(54px * var(--s)); min-block-size: calc(54px * var(--s)); max-block-size: calc(54px * var(--s)); margin: 0; }
-#draw-prev, #draw-next {
-  display: grid; place-items: center; font-size: calc(17px * var(--s)); line-height: calc(24px * var(--s));
-  opacity: .25; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-}
-#draw-station, .draw-preview-row {
+.slot-names p {
+  block-size: calc(54px * var(--s)); min-block-size: calc(54px * var(--s)); max-block-size: calc(54px * var(--s)); margin: 0;
   display: grid; place-items: center;
-  /* --chars is the name length, so long station names shrink to the reel width before they wrap. */
-  font-weight: 700; font-size: clamp(14px, calc(96cqw / var(--chars, 3)), calc(38px * var(--s)));
+  /* Ten characters fit the longest station name at the same size as every other row. */
+  font-weight: 700; font-size: min(28px, calc((100cqw - 8px * var(--s)) / 10));
   line-height: 1.15; overflow-wrap: anywhere;
 }
 .slot-status {
@@ -929,7 +931,6 @@ footer { padding: 15px 0 23px; }
   animation: train-arrival var(--draw-duration) cubic-bezier(.15, .6, .35, 1) forwards;
 }
 .landed .slot-names { animation: reel-land .18s ease-out; }
-.landed #draw-station { animation: station-arrival .3s ease-out; }
 .landed #draw-line { animation: station-arrival .34s ease-out; }
 .landed .ticket-arrival { animation: arrival-ring .6s ease-out; }
 @keyframes side-roll {
@@ -950,7 +951,7 @@ footer { padding: 15px 0 23px; }
   60% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .draw-reveal[open] :is(.slot-side img, .slot-board i, .slot-lever, .slot-names, .ticket-train, .ticket-arrival, #draw-station, #draw-line) {
+  .draw-reveal[open] :is(.slot-side img, .slot-board i, .slot-lever, .slot-names, .ticket-train, .ticket-arrival, #draw-line) {
     animation: none;
   }
   .lever-scene { --lever-pull: 0 !important; }

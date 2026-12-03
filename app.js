@@ -2600,9 +2600,7 @@ function drawLine(station) {
 
 function showTicket(station) {
   const line = drawLine(station)
-  const name = stationDisplayName(station)
-  byId('draw-station').textContent = name
-  byId('draw-station').style.setProperty('--chars', [...name].length)
+  byId('draw-station').textContent = stationDisplayName(station)
   const neighbors = line.edges.flatMap(([a, b]) => a === station.id ? [b] : b === station.id ? [a] : [])
   byId('draw-prev').textContent = stations.get(neighbors[0]) ? stationDisplayName(stations.get(neighbors[0])) : ''
   byId('draw-next').textContent = stations.get(neighbors[1]) ? stationDisplayName(stations.get(neighbors[1])) : ''
@@ -2885,7 +2883,6 @@ function drawStation(previousWinner = null, trigger = null) {
     row.className = 'draw-preview-row'
     row.setAttribute('aria-hidden', 'true')
     row.textContent = stationDisplayName(lastPreview)
-    row.style.setProperty('--chars', [...row.textContent].length)
     rows.push(row)
   }
   reel.prepend(...rows)
