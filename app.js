@@ -924,7 +924,7 @@ function selectStation(station, centerOnMap = false, scroll = true, sharedCourse
     return tag
   }))
   const queryPrefix = stationMapQuery(station)
-  byId('place-links').replaceChildren(naverLink('역 위치', queryPrefix), stationDirectionsLink(station))
+  byId('place-links').replaceChildren(mapProviderLinks(queryPrefix + ' 역 위치', { query: queryPrefix }, '역 위치'), stationDirectionsLink(station))
   if (station.lines.includes('자기부상철도')) byId('place-links').append(maglevGuideLink())
   const defaultCourse = useNearbyDefaults ? nearbyCourseParams(station) : null
   // An unreadable index must not replace an available draft with nearby defaults.
@@ -992,27 +992,42 @@ function naverSearchUrl(query) {
   return 'https://map.naver.com/p/search/' + encodeURIComponent(query.toWellFormed())
 }
 
-function externalMapLink(label, url) {
+function externalLink(label, url) {
   const link = document.createElement('a')
-  link.textContent = label + ' ↗'
-  link.setAttribute('aria-label', label + ' 네이버 지도에서 보기')
+  link.textContent = label
   link.href = url
   link.target = '_blank'
   link.rel = 'noopener noreferrer'
   return link
 }
 
-function naverLink(label, query) {
-  return externalMapLink(label, naverSearchUrl(query))
+function naverPlaceUrl(placeId) {
+  return 'https://map.naver.com/p/entry/place/' + placeId
+}
+
+function mapProviderLinks(label, { query, placeId }, caption = '') {
+  const group = document.createElement('span')
+  group.className = 'map-links'
+  if (caption) {
+    const title = document.createElement('span')
+    title.textContent = caption
+    group.append(title)
+  }
+  const encoded = encodeURIComponent(query.toWellFormed())
+  for (const [provider, url] of [
+    ['네이버 지도', placeId ? naverPlaceUrl(placeId) : naverSearchUrl(query)],
+    ['카카오맵', 'https://map.kakao.com/link/search/' + encoded],
+    ['Google 지도', 'https://www.google.com/maps/search/?api=1&query=' + encoded],
+  ]) {
+    const link = externalLink(provider, url)
+    link.setAttribute('aria-label', label + ' ' + provider + '에서 보기')
+    group.append(link)
+  }
+  return group
 }
 
 function maglevGuideLink() {
-  const link = document.createElement('a')
-  link.textContent = '자기부상열차 운행 안내 ↗'
-  link.href = maglevGuideUrl
-  link.target = '_blank'
-  link.rel = 'noopener noreferrer'
-  return link
+  return externalLink('자기부상열차 운행 안내 ↗', maglevGuideUrl)
 }
 
 function placeKey([name, address]) {
@@ -1031,7 +1046,7 @@ function showCourseCardPhoto(art, candidate) {
   image.alt = photo.name + ' 사진'
   image.loading = 'lazy'
   image.decoding = 'async'
-  const credit = externalMapLink('사진 출처 · 네이버 지도', `https://map.naver.com/p/entry/place/${photo.placeId}`)
+  const credit = externalLink('사진 출처 · 네이버 지도 ↗', naverPlaceUrl(photo.placeId))
   credit.setAttribute('aria-label', photo.name + ' 사진 출처 · 네이버 지도')
   image.addEventListener('error', () => {
     image.remove()
@@ -1040,8 +1055,11 @@ function showCourseCardPhoto(art, candidate) {
   art.append(image, credit)
 }
 
-function candidateMapQuery([name, address, , , , , mapSearch], stationQuery) {
-  return mapSearch ?? name + ' ' + (address || stationQuery)
+function candidateMapTarget(candidate, stationQuery) {
+  const [name, address, , , , , mapSearch] = candidate
+  // A trail's named starting point can differ from the photographed venue.
+  if (mapSearch) return { query: mapSearch }
+  return { query: name + ' ' + (address || stationQuery), placeId: venuePhotos.get(placeKey(candidate))?.placeId }
 }
 
 function straightDistance(meters, prefix = '직선') {
@@ -1193,7 +1211,7 @@ function renderCourse(station, queryPrefix, sharedCourse) {
     address.setAttribute('aria-label', category + ' 장소 주소')
     const addressHint = document.createElement('small')
     addressHint.id = 'place-address-hint-' + key
-    addressHint.textContent = '주소를 비우면 네이버 지도에서 장소 이름과 역 이름으로 검색해요.'
+    addressHint.textContent = '주소를 비우면 지도에서 장소 이름과 역 이름으로 검색해요.'
     address.setAttribute('aria-describedby', addressHint.id)
     address.maxLength = 120
     form.addEventListener('input', () => placeName.setCustomValidity(''))
@@ -1309,7 +1327,7 @@ function renderCourse(station, queryPrefix, sharedCourse) {
       const emptyMessage = document.createElement('p')
       emptyMessage.textContent = filteredOut
         ? `선택한 직선거리 조건에 맞는 후보가 없어요. 가장 가까운 후보는 역에서 ${outsideRadiusDistance(nearest, radius)}예요. 거리 조건을 해제하면 ${allCandidates.length}곳을 볼 수 있어요.`
-        : '등록된 후보가 없어요. 네이버 지도에서 찾거나 장소를 직접 추가할 수 있어요.'
+        : '등록된 후보가 없어요. 지도에서 찾거나 장소를 직접 추가할 수 있어요.'
       content.append(emptyMessage)
       if (filteredOut) {
         const wider = radiusIncluding(nearest)
@@ -1326,7 +1344,7 @@ function renderCourse(station, queryPrefix, sharedCourse) {
           actions.append(changeDistance)
         }
       }
-      actions.append(naverLink(category + ' 검색', queryPrefix + ' ' + query))
+      actions.append(mapProviderLinks(category + ' 검색', { query: queryPrefix + ' ' + query }, category + ' 검색'))
     } else {
       const name = document.createElement('strong')
       const detail = document.createElement('p')
@@ -1334,7 +1352,8 @@ function renderCourse(station, queryPrefix, sharedCourse) {
       addressLine.className = 'place-address'
       const source = document.createElement('p')
       source.className = 'place-source'
-      const link = naverLink('네이버 지도', '')
+      placeMapActions = document.createElement('div')
+      placeMapActions.className = 'course-actions course-place-map'
       const guide = document.createElement('a')
       guide.textContent = '공식 방문 안내 ↗'
       guide.target = '_blank'
@@ -1351,15 +1370,15 @@ function renderCourse(station, queryPrefix, sharedCourse) {
         const [place, address, description, meters, lat, lon, mapSearch, guideUrl, access] = candidates[index]
         const token = candidateToken(candidates[index])
         if (!preferredPlaces.has(key)) preferredPlaces.set(key, token)
+        const target = candidateMapTarget(candidates[index], queryPrefix)
         courseSelection.set(key, {
           key: token, name: place, category, address, description, meters, lat, lon, mapSearch, guideUrl, access,
-          url: naverSearchUrl(candidateMapQuery(candidates[index], queryPrefix)),
+          ...target,
         })
         clearShareFeedback()
         name.textContent = place
         if (sharedPlaceMissing) sharedReplacement.textContent = ` 현재 후보는 ‘${place}’입니다.`
-        link.textContent = mapSearch ? '출발점 지도 ↗' : '네이버 지도 ↗'
-        link.setAttribute('aria-label', place + (mapSearch ? ' 출발점' : '') + ' 네이버 지도에서 보기')
+        placeMapActions.replaceChildren(mapProviderLinks(place + (mapSearch ? ' 출발점' : ''), target, mapSearch ? '출발점 지도' : ''))
         const distance = meters === undefined ? '거리 미확인' : '역에서 ' + straightDistance(meters)
         detail.textContent = `${description} · ${access === 'transit' ? '대중교통 이동' : distance}`
         if (meters === undefined && access !== 'transit' && courseRadius.value) {
@@ -1372,7 +1391,6 @@ function renderCourse(station, queryPrefix, sharedCourse) {
         title.textContent = candidate === custom || isCurated ? category : category + ' · 가까운 후보'
         source.hidden = candidate === custom
         source.textContent = candidateSource(candidate)
-        link.href = courseSelection.get(key).url
         guide.hidden = !guideUrl
         if (guideUrl) {
           guide.href = guideUrl
@@ -1403,11 +1421,6 @@ function renderCourse(station, queryPrefix, sharedCourse) {
           actions.append(showMore)
         }
       }
-      if (byId('result').classList.contains('course-page')) {
-        placeMapActions = document.createElement('div')
-        placeMapActions.className = 'course-actions course-place-map'
-        placeMapActions.append(link)
-      } else actions.append(link)
       actions.append(guide)
       if (candidates.length > 1) {
         const picker = document.createElement('details')
@@ -1494,7 +1507,7 @@ function renderCourse(station, queryPrefix, sharedCourse) {
               }
               image.dataset.ready = 'true'
             }, { once: true })
-            const credit = externalMapLink(label, `https://map.naver.com/p/entry/place/${photo.placeId}`)
+            const credit = externalLink(label + ' ↗', naverPlaceUrl(photo.placeId))
             credit.setAttribute('aria-label', label + ' 사진 출처 · 네이버 지도')
             photoSources.append(credit)
             image.addEventListener('error', () => {
@@ -1530,9 +1543,8 @@ function renderCourse(station, queryPrefix, sharedCourse) {
             if (overviewButton) focusSection(overviewButton)
             else if (summary.isConnected) summary.focus()
           })
-          const mapLink = naverLink(mapSearch ? '출발점 지도' : '지도', candidateMapQuery(candidate, queryPrefix))
-          mapLink.setAttribute('aria-label', [label, mapSearch ? '출발점' : address, '네이버 지도에서 보기'].filter(Boolean).join(' · '))
-          row.append(option, mapLink)
+          const mapLabel = [label, mapSearch ? '출발점' : address].filter(Boolean).join(' · ')
+          row.append(option, mapProviderLinks(mapLabel + ' ·', candidateMapTarget(candidate, queryPrefix), mapSearch ? '출발점 지도' : ''))
           options.append(row)
           return option
         })
@@ -1678,9 +1690,7 @@ function renderCourse(station, queryPrefix, sharedCourse) {
       content.append(missingPlace)
       if (identity) {
         const [name, originalAddress] = identity
-        const originalMapLink = naverLink('원래 장소 검색', name + ' ' + (originalAddress || queryPrefix))
-        originalMapLink.setAttribute('aria-label', `원래 장소 검색 · ${name} 네이버 지도에서 보기`)
-        actions.append(originalMapLink)
+        actions.append(mapProviderLinks('원래 장소 검색 · ' + name, candidateMapTarget(identity, queryPrefix), '원래 장소 검색'))
         if (!custom && name.length <= placeName.maxLength && originalAddress.length <= address.maxLength) {
           const restoreOriginal = document.createElement('button')
           restoreOriginal.type = 'button'
@@ -2064,7 +2074,7 @@ function showMapPlace(key, trigger = null) {
     closeMapPlace()
     focusCourseStop(key, true)
   })
-  byId('map-place-actions').replaceChildren(externalMapLink('네이버 지도', place.url), details)
+  byId('map-place-actions').replaceChildren(mapProviderLinks(place.name, place, place.mapSearch ? '출발점 지도' : ''), details)
   mapPlace.hidden = false
   heading.focus({ preventScroll: true })
   heading.scrollIntoView({ block: 'center' })
@@ -2231,9 +2241,7 @@ function renderCourseMap(station) {
         missingSelection ? ' · 장소 선택 필요' : transitStop ? ' · 대중교통 경로 확인' : ' · 좌표 미확인',
       )
       if (transitStop && !missingSelection) {
-        const mapLink = externalMapLink('도착 장소 지도', end.url)
-        mapLink.setAttribute('aria-label', end.name + ' 도착 장소 네이버 지도에서 보기')
-        item.append(' · ', mapLink)
+        item.append(' · ', mapProviderLinks(end.name + ' 도착 장소', end, '도착 장소 지도'))
       }
       if (start === station && end?.access === 'transit' && end.guideUrl) {
         const guideLink = document.createElement('a')
@@ -2753,13 +2761,12 @@ function showWinner(fromHistory = false) {
   const summary = formatCandidateCounts(counts)
   const mapSearch = byId('draw-map-search')
   const stationQuery = stationMapQuery(drawResult)
-  mapSearch.replaceChildren(naverLink(summary ? '역 위치' : '역 주변 검색', stationQuery))
+  const stationLabel = summary ? '역 위치' : '역 주변 검색'
+  mapSearch.replaceChildren(mapProviderLinks(stationQuery + ' ' + stationLabel, { query: stationQuery }, stationLabel))
   if (drawResult.lines.includes('자기부상철도')) mapSearch.append(maglevGuideLink())
   for (const [index, { label, count }] of counts.entries()) {
     if (count) continue
-    const link = naverLink(`${label} 검색`, `${stationQuery} ${courseCategories[index][2]}`)
-    link.setAttribute('aria-label', `${stationQuery} 주변 ${label} 검색 네이버 지도에서 보기`)
-    mapSearch.append(link)
+    mapSearch.append(mapProviderLinks(`${stationQuery} 주변 ${label} 검색`, { query: stationQuery + ' ' + courseCategories[index][2] }, label + ' 검색'))
   }
   mapSearch.hidden = false
   refreshDrawCourseNotice(counts)
@@ -3157,7 +3164,7 @@ function courseText({ includeCourseLink = true } = {}) {
       const guide = stop.guideUrl ? [stop.name + ' 공식 방문 안내', stop.guideUrl] : []
       text.push([label, stop.description, stop.address, distance].filter(Boolean).join('\n'))
       const mapReference = number + stop.category + ' · ' + mapLabel
-      mapLinks.push([mapReference + (stop.mapSearch ? '\n' : ' ') + stop.url, ...guide].join('\n'))
+      mapLinks.push([mapReference + (stop.mapSearch ? '\n' : ' ') + naverSearchUrl(stop.query), ...guide].join('\n'))
     } else {
       const [, category, query] = courseCategories.find(([categoryKey]) => categoryKey === key)
       const distanceNote = courseRadius.value && courseCandidates(selected, key).length

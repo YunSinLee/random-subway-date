@@ -108,6 +108,18 @@ async function checkRepeatedPlacePlan(browser) {
   }
 }
 
+async function checkMapLinks(group, query, naverUrl = 'https://map.naver.com/p/search/' + encodeURIComponent(query)) {
+  const links = group.getByRole('link')
+  assert.deepEqual(await links.allTextContents(), ['네이버 지도', '카카오맵', 'Google 지도'])
+  assert.equal(await links.nth(0).getAttribute('href'), naverUrl)
+  const kakao = new URL(await links.nth(1).getAttribute('href'))
+  assert.equal(kakao.origin, 'https://map.kakao.com')
+  assert.equal(decodeURIComponent(kakao.pathname), '/link/search/' + query)
+  const google = new URL(await links.nth(2).getAttribute('href'))
+  assert.equal(google.origin + google.pathname, 'https://www.google.com/maps/search/')
+  assert.deepEqual([...google.searchParams], [['api', '1'], ['query', query]])
+}
+
 async function openDrawSettings(page) {
   if (await page.locator('#draw-settings').isVisible()) return
   await page.locator('#course-open-settings:visible, #open-settings:visible').click()
@@ -451,7 +463,9 @@ async function checkCandidateComparison(browser) {
         'Selected identity precedes the decoded photograph')
       const map = card.getByRole('link', { name: names[index] + ' 네이버 지도에서 보기', exact: true })
       assert.equal(await map.count(), 1)
-      assert.ok(decodeURIComponent(await map.getAttribute('href')).includes(names[index]))
+      const query = names[index] + ' ' + await card.locator('.place-address').innerText()
+      const placeUrl = index === 2 ? undefined : await card.locator('.course-card-art a').getAttribute('href')
+      await checkMapLinks(card.locator('.course-place-map'), query, placeUrl)
       assert.equal(await map.getAttribute('target'), '_blank')
       assert.match(await map.getAttribute('rel'), /noopener/)
       if (index !== 2) assert.ok((await map.boundingBox()).y + (await map.boundingBox()).height <= (await card.locator('.course-card-art img').boundingBox()).y,
@@ -1069,6 +1083,8 @@ async function main() {
     assert.ok(await stationMap.isVisible())
     const drawnName = await dialog.locator('#draw-station').innerText()
     assert.ok(decodeURI(await stationMap.getAttribute('href')).includes(drawnName))
+    const stationQuery = decodeURIComponent(new URL(await stationMap.getAttribute('href')).pathname.slice('/p/search/'.length))
+    await checkMapLinks(dialog.locator('#draw-map-search .map-links').first(), stationQuery)
     assert.ok(await dialog.locator('#draw-saved-course').isHidden())
     const previewNames = await dialog.locator('#draw-places strong').allTextContents()
     assert.equal(previewNames.length, 3)
@@ -1079,6 +1095,7 @@ async function main() {
     await dialog.locator('#open-draw-result').press('Enter')
     await page.locator('#result').waitFor()
     assert.equal(await page.locator('#station-name').innerText(), drawnName)
+    await checkMapLinks(page.locator('#place-links .map-links'), stationQuery)
     assert.equal(await page.locator(':focus').getAttribute('id'), 'station-name')
     assert.equal(await page.locator('.course-stop div[aria-live] > strong').count(), 3)
     assert.deepEqual(await page.locator('.course-stop div[aria-live] > strong').allTextContents(), previewNames)
@@ -1260,7 +1277,7 @@ async function main() {
     assert.match(filteredItinerary, /\n후보 거리 직선 300m 이내\n/)
     assert.match(filteredItinerary,
       /놀거리 · 네이버 지도에서 주변 검색\n코스 후보 없음 \(직선 300m 이내\)\n\n2\. 먹거리/)
-    const filteredSearchUrl = await page.locator('#course [data-category="activity"]').getByRole('link', { name: /놀거리 검색/ }).getAttribute('href')
+    const filteredSearchUrl = await page.locator('#course [data-category="activity"]').getByRole('link', { name: '놀거리 검색 네이버 지도에서 보기' }).getAttribute('href')
     assert.ok(filteredItinerary.includes('1. 놀거리 · 주변 검색 ' + filteredSearchUrl))
     await page.getByRole('button', { name: /코스 거리 조건 해제 · 놀거리 후보/ }).click()
     assert.equal(await activitySelection.innerText(), chosenActivity)
@@ -1579,10 +1596,7 @@ async function main() {
     await recipient.goto(oddPlace.href)
     await recipient.locator('#open-settings:enabled').waitFor({ state: 'attached' })
     assert.equal(await activity.locator('div[aria-live] > strong').textContent(), '장소� #1')
-    const oddMap = activity.locator('.course-actions > a').first()
-    const oddMapUrl = new URL(await oddMap.getAttribute('href'))
-    assert.equal(oddMapUrl.hash, '')
-    assert.equal(decodeURIComponent(oddMapUrl.pathname), '/p/search/장소� #1 주소/2')
+    await checkMapLinks(activity.locator('.course-place-map'), '장소� #1 주소/2')
     await recipient.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { writeText: () => Promise.reject(new Error('Clipboard unavailable')) },
@@ -1756,7 +1770,10 @@ async function main() {
     }))
     const penultimateWinner = await drawPage.locator('#draw-station').innerText()
     await openCourse.focus()
-    await drawPage.keyboard.press('Shift+Tab')
+    for (const provider of ['Google 지도', '카카오맵', '네이버 지도']) {
+      await drawPage.keyboard.press('Shift+Tab')
+      assert.equal(await drawPage.locator(':focus').textContent(), provider)
+    }
     await drawPage.keyboard.press('Shift+Tab')
     assert.equal(await drawPage.locator(':focus').getAttribute('id'), 'redraw')
     await drawPage.keyboard.press('Enter')
@@ -1782,7 +1799,7 @@ async function main() {
     const nextRound = await drawPage.locator('#draw-remaining').innerText()
     assert.ok(nextRound.includes(lastWinner))
     assert.ok(nextRound.endsWith(`역마다 1/${count - 1}`))
-    const historyMap = await drawPage.locator('#draw-map-search a').getAttribute('href')
+    const historyMap = await drawPage.locator('#draw-map-search a').first().getAttribute('href')
     assert.ok(decodeURI(historyMap).includes(historyName))
     // The last result was last in the pool because every earlier draw took its first entry.
     await drawPage.evaluate(() => { Math.random = () => 0.999999 })
@@ -1862,7 +1879,7 @@ async function main() {
     await emptyDraw.setViewportSize({ width: 280, height: 480 })
     assert.ok(await emptyResult.evaluate((dialog) => dialog.scrollWidth === dialog.clientWidth))
     assert.equal(await emptyResult.locator('#draw-coverage').innerText(), '등록된 장소 후보 없음')
-    assert.equal(await emptyResult.locator('#draw-map-search a').count(), 4)
+    assert.equal(await emptyResult.locator('#draw-map-search a').count(), 12)
     const cafeSearch = emptyResult.getByRole('link', { name: /서울역.*주변 카페 검색 네이버 지도에서 보기/ })
     assert.ok(await cafeSearch.isVisible())
     assert.ok((await cafeSearch.boundingBox()).height >= 44)
@@ -2244,7 +2261,9 @@ async function main() {
     await trailPage.getByRole('searchbox').fill('국수')
     await trailPage.getByRole('searchbox').press('Enter')
     const trailLink = trailPage.getByRole('link', { name: '양평 물소리길 2코스 국수역 구간 출발점 네이버 지도에서 보기' })
-    assert.match(await trailLink.innerText(), /출발점 지도/)
+    const trailMaps = trailPage.locator('[data-category="activity"] .course-place-map')
+    assert.match(await trailMaps.innerText(), /출발점 지도/)
+    await checkMapLinks(trailMaps, '양평 국수역')
     const trailMap = await trailLink.getAttribute('href')
     assert.equal(decodeURIComponent(new URL(trailMap).pathname), '/p/search/양평 국수역')
     const trailGuide = trailPage.getByRole('link', { name: '양평 물소리길 2코스 국수역 구간 공식 방문 안내' })
@@ -2526,7 +2545,7 @@ async function main() {
     await naverCourse.locator('.naver-course-stop').first().click()
     assert.match(await naverCourse.locator('#map-place-category').innerText(), /^1\. 놀거리$/)
     assert.ok(await naverCourse.locator('#map-place-address').isVisible())
-    assert.match(await naverCourse.locator('#map-place a').getAttribute('href'), /^https:\/\/map\.naver\.com\//)
+    assert.match(await naverCourse.locator('#map-place a').first().getAttribute('href'), /^https:\/\/map\.naver\.com\//)
     await naverCourse.keyboard.press('Escape')
     assert.ok(await naverCourse.locator('#map-place').isHidden())
     await naverCourse.locator('.naver-course-stop').first().click()
@@ -2608,7 +2627,7 @@ async function main() {
     assert.equal(await namesakeDraw.locator('#draw-line').innerText(), '5호선')
     await namesakeDraw.locator('#recent-draws').getByRole('button', { name: '양평역 · 경의·중앙선' }).click()
     assert.equal(await namesakeDraw.locator('#draw-line').innerText(), '경의·중앙선')
-    assert.match(decodeURIComponent(await namesakeDraw.locator('#draw-map-search a').getAttribute('href')), /양평역 경의·중앙선$/)
+    await checkMapLinks(namesakeDraw.locator('#draw-map-search .map-links').first(), '양평역 경의·중앙선')
     await namesakeDraw.locator('#open-draw-result').click()
     await namesakeDraw.locator('#station-lines').getByText('경의·중앙선', { exact: true }).waitFor()
     await openCourseSettings(namesakeDraw)
