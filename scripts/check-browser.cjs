@@ -949,6 +949,17 @@ async function checkLeverIntent(browser) {
   } finally { await context.close() }
 }
 
+async function checkReelText(dialog) {
+  const reel = dialog.locator('#draw-reel')
+  const styles = await reel.locator('p').evaluateAll(rows => rows.map(row => {
+    const { fontSize, fontWeight, opacity } = getComputedStyle(row)
+    return [fontSize, fontWeight, opacity]
+  }))
+  assert.ok(styles.length >= 3)
+  for (const style of styles) assert.deepEqual(style, [styles[0][0], '700', '1'])
+  assert.match(await reel.evaluate(node => getComputedStyle(node.parentElement).maskImage), /^linear-gradient\(/)
+}
+
 async function main() {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--host-resolver-rules=MAP tile.openstreetmap.org ~NOTFOUND, MAP oapi.map.naver.com ~NOTFOUND'] })
   try {
@@ -1043,11 +1054,13 @@ async function main() {
     const firstSkipPosition = await skipButton.boundingBox()
     await page.waitForFunction(() => document.querySelector('#draw-reel').getAnimations().some(animation => animation.currentTime > 0), {}, { timeout: 5000 })
     assert.equal(await dialog.locator('.draw-preview-row').count(), 18)
+    await checkReelText(dialog)
     assert.deepEqual(await skipButton.boundingBox(), firstSkipPosition)
     await dialog.getByRole('heading', { name: '오늘 내릴 역' }).waitFor()
     assert.equal(await dialog.locator('#draw-station').getAttribute('aria-hidden'), null)
     assert.match(await dialog.evaluate((ticket) => ticket.style.getPropertyValue('--draw-color')), /^#/)
     assert.equal(await dialog.locator('.draw-preview-row').count(), 0)
+    await checkReelText(dialog)
     assert.equal(await dialog.locator('#draw-reel').evaluate(reel => reel.getAnimations().length), 0)
     assert.ok(await dialog.locator('.slot-board .when-landed').isVisible())
     assert.ok(await dialog.locator('#redraw .lever-scene').isVisible())
@@ -1709,7 +1722,7 @@ async function main() {
     assert.equal(await drawPage.locator(':focus').getAttribute('id'), 'open-draw-result')
     const confirmedWinner = await drawPage.locator('#draw-station').innerText()
     assert.equal(confirmedWinner, firstPreview)
-    assert.equal(await drawPage.locator('#draw-station').evaluate((label) => getComputedStyle(label).animationName), 'station-arrival')
+    assert.equal(await drawPage.locator('#draw-station').evaluate((label) => getComputedStyle(label).animationName), 'none')
     assert.equal(await drawPage.locator('#draw-line').evaluate((label) => getComputedStyle(label).animationName), 'station-arrival')
     assert.equal(await drawPage.locator('#draw-reveal .ticket-display').evaluate((display) => getComputedStyle(display).animationName), 'none')
     const fits = await drawPage.locator('#draw-reveal .ticket-actions').evaluate((actions) => actions.scrollWidth === actions.clientWidth)
