@@ -1106,7 +1106,7 @@ async function main() {
     await page.locator('#draw').click()
     await dialog.getByRole('button', { name: '결과 바로 보기' }).click()
     assert.ok(await dialog.locator('#draw-saved-course').isVisible())
-    assert.equal(await dialog.locator('#open-draw-result').getAttribute('aria-describedby'), 'draw-station draw-line draw-coverage draw-saved-course')
+    assert.equal(await dialog.locator('#open-draw-result').getAttribute('aria-describedby'), 'draw-station draw-line draw-coverage draw-saved-course draw-confirm-hint')
     assert.match(await dialog.locator('#draw-coverage').innerText(), /^기본 후보 · /)
     assert.match(await dialog.locator('#draw-saved-course').innerText(), /후보 거리 직선 800m 이내/)
     assert.match(await dialog.locator('#draw-saved-course .draw-saved-preview').innerText(), /^저장한 장소 3곳 · .+ → .+ → .+/)
