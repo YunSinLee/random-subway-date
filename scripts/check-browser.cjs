@@ -1848,6 +1848,9 @@ async function main() {
     const skip = drawPage.getByRole('button', { name: '결과 바로 보기' })
     await skip.focus()
     await drawPage.emulateMedia({ reducedMotion: 'reduce' })
+    // emulateMedia updates CSS before the MediaQueryList change event is handled.
+    // The confirmation control is already visible while disabled during spinning.
+    await skip.waitFor({ state: 'hidden', timeout: 1000 })
     await openCourse.waitFor({ timeout: 1000 })
     assert.equal(await drawPage.locator('#draw-station').evaluate((label) => getComputedStyle(label).animationName), 'none')
     assert.equal(await drawPage.locator('#draw-line').evaluate((label) => getComputedStyle(label).animationName), 'none')
