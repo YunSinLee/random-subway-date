@@ -290,6 +290,21 @@
       <button type="submit" id="close-settings" autofocus>닫기</button>
     </form>
     <div class="settings-body">
+    <section class="travel-settings" aria-labelledby="travel-settings-title">
+      <h3 id="travel-settings-title">출발역에서 갈 수 있는 역</h3>
+      <label class="draw-option"><input type="checkbox" id="travel-enabled"> 예상 지하철 이동시간으로 좁히기</label>
+      <div id="travel-fields" hidden>
+        <label for="travel-origin">출발역 <span>이름을 입력하고 목록에서 선택하세요</span></label>
+        <input id="travel-origin" type="search" list="travel-stations" autocomplete="off" placeholder="예: 강남" aria-describedby="travel-help">
+        <datalist id="travel-stations"></datalist>
+        <label for="travel-limit">최대 예상 이동시간</label>
+        <select id="travel-limit"><option value="30">30분 이하</option><option value="45" selected>45분 이하</option><option value="60">60분 이하</option></select>
+        <p id="travel-help">조회하는 시각의 시간표 기준 · 환승 포함 공급사 총 소요시간을 사용해요. 역에서 장소까지의 도보는 제외해요. 실시간 지연이나 실제 도착시각을 보장하지 않아요.</p>
+        <p class="travel-availability">이동시간 연동 준비 중 · 최초 승차 대기 포함 여부를 확인하고 있어요.</p>
+        <div class="travel-actions"><button type="button" id="travel-search">이동시간 조회</button><button type="button" id="travel-cancel" hidden>조회 취소</button><button type="button" id="travel-clear">시간 조건 끄기</button></div>
+      </div>
+      <p id="travel-status" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+    </section>
     <section aria-labelledby="place-settings-title">
       <h3 id="place-settings-title">뽑을 역의 장소 조건</h3>
       <div class="draw-settings-options">
@@ -328,6 +343,7 @@
           <p class="slot-eyebrow slot-pixel" lang="en" aria-hidden="true"><i></i><span class="when-spinning">FINDING YOUR STATION</span><span class="when-landed">YOUR LUCKY STATION</span></p>
           <h2 id="draw-status" class="slot-title"><span>다음 역은…</span> <span>어디일까?</span></h2>
           <p id="draw-lead" class="slot-lead"></p>
+          <p id="draw-travel" class="travel-result" hidden></p>
         </div>
         <div class="slot-stage">
           <p class="stage-label slot-pixel" lang="en" aria-hidden="true"><span><span class="when-spinning">PICK YOUR NEXT STOP</span><span class="when-landed">WE HAVE ARRIVED!</span></span><span>SEOUL METRO</span></p>
