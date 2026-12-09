@@ -9,6 +9,33 @@ import shops from './data/shops.js'
 import shopSourceMonth from './data/shop-source.js'
 
 const byId = (id) => document.getElementById(id)
+// Same breakpoint as the 680px CSS: mobile splits home into draw/map views and folds secondary actions.
+const mobileQuery = matchMedia('(max-width: 680px)')
+const isMobile = () => mobileQuery.matches
+function mobileFold(details) {
+  details.classList.add('mobile-fold')
+  details.open = !isMobile()
+  return details
+}
+mobileQuery.addEventListener('change', () => {
+  for (const details of document.querySelectorAll('.mobile-fold')) details.open = !isMobile()
+})
+function showMobileMapView() {
+  if (!isMobile()) return
+  history.replaceState(history.state, '', '#map')
+  syncMobileView()
+}
+function syncMobileView() {
+  const view = location.hash === '#map' ? 'map' : 'draw'
+  document.body.dataset.view = view
+  for (const link of document.querySelectorAll('.topbar-nav a[data-jump]')) {
+    if (link.dataset.jump === view) link.setAttribute('aria-current', 'page')
+    else link.removeAttribute('aria-current')
+  }
+}
+window.addEventListener('hashchange', syncMobileView)
+window.addEventListener('popstate', syncMobileView)
+syncMobileView()
 const courseVisitCount = document.createElement('strong')
 courseVisitCount.id = 'course-visit-count'
 const courseCandidateStats = document.createElement('span')
@@ -145,6 +172,7 @@ for (const station of stations.values()) {
   label.textContent = station.name
   marker.append(title, circle, label)
   function openStationCourse() {
+    if (isMobile()) return openCoursePage(station)
     if (resumeCurrentCourse(station)) return
     selectStation(station)
     byId('station-name').focus({ preventScroll: true })
@@ -860,6 +888,16 @@ function saveDraft(station, edited = true, saveShared = false, replaceUpdated = 
   if (edited && !saveShared) renderSavedCourses()
   updateCourseContext()
   return true
+}
+
+// Mobile has no inline course under the map: picking a station opens its course page.
+function openCoursePage(station) {
+  const url = new URL(location.href)
+  url.search = new URLSearchParams({ course: station.id }).toString()
+  url.hash = ''
+  history.pushState(null, '', url)
+  setCoursePage(true)
+  if (!resumeCurrentCourse(station)) selectStation(station, true)
 }
 
 function resumeCurrentCourse(station, centerOnMap = false) {
@@ -2006,6 +2044,8 @@ function openCandidatePicker(picker) {
 function focusSection(element, block = 'center') {
   if (drawSettings.contains(element) && !drawSettings.open) drawSettings.showModal()
   if (courseMapDisclosure.contains(element)) courseMapDisclosure.open = true
+  const fold = element.closest('.mobile-fold')
+  if (fold) fold.open = true
   element.focus({ preventScroll: true })
   element.scrollIntoView({ block })
 }
@@ -2457,6 +2497,7 @@ function renderStationMatches() {
       }
       button.addEventListener('click', () => {
         stationSearchResults.hidden = true
+        if (isMobile()) return openCoursePage(station)
         if (resumeCurrentCourse(station, true)) return
         selectStation(station, true)
       })
@@ -2613,6 +2654,9 @@ for (const lever of [byId('draw'), byId('redraw')]) {
   }, true)
   lever.addEventListener('lever-feedback', (event) => animateLever(event.detail.q, event.detail.pull))
 }
+byId('draw-start').addEventListener('click', (event) => {
+  if (!byId('draw').disabled) drawStation(null, event.currentTarget)
+})
 function cancelLevers() { leverCancels.forEach((cancel) => cancel()) }
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') cancelLevers()
@@ -3301,6 +3345,7 @@ byId('center-station').addEventListener('click', () => {
 byId('show-station-on-map').addEventListener('click', () => {
   if (!selected) return
   if (byId('draw-page').hidden) returnToDraw()
+  showMobileMapView()
   keyboardStation = selected
   centerStation(selected)
   drawMap()
@@ -3310,6 +3355,7 @@ byId('open-saved-courses').addEventListener('click', () => {
   const saved = byId('saved-courses')
   if (saved.hidden) return
   if (byId('draw-page').hidden) returnToDraw()
+  showMobileMapView()
   saved.open = true
   saved.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
   focusSection(saved.querySelector('summary'))
@@ -3467,6 +3513,7 @@ function returnToDraw() {
   setCoursePage(false)
   setTabTitle()
   byId('result').hidden = true
+  syncMobileView()
   window.scrollTo(0, 0)
   byId('draw').focus({ preventScroll: true })
 }

@@ -1101,3 +1101,28 @@ body:has(#draw-page[hidden]) .topbar-nav a { display:none; }
 @media (pointer: coarse) {
   .map-links > a, #map-place-actions .map-links > a { min-height: 44px; }
 }
+
+/* Mobile home is two whole-page views (draw / map, from the #map hash); secondary actions fold into .mobile-fold. */
+#draw-page .mobile-only { display: none; }
+@media (min-width: 681px) {
+  .mobile-fold > summary { display: none; }
+}
+@media (max-width: 680px) {
+  .topbar-nav { display: flex; align-items: center; gap: 2px; font-size: 14px; }
+  .topbar-nav a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 10px; color: var(--muted); text-decoration: none; }
+  .topbar-nav a[aria-current="page"] { color: var(--ink); font-weight: 700; }
+  .topbar-caption { display: none; }
+  body[data-view="draw"] #draw-page > :not(.slot-screen, #invalid-course-link),
+  body[data-view="draw"] footer,
+  #result:not(.course-page),
+  body[data-view="map"] #draw-page > .slot-screen { display: none; }
+  #draw-page .slot-screen {
+    box-sizing: border-box; min-height: calc(100dvh - 53px); align-content: center; padding-block: 12px;
+  }
+  #draw-page .slot-screen :is(.slot-copy, .map-jump, .slot-machine > .primary:not(#draw-start)),
+  #draw-page .draw-scope > :not(#open-settings) { display: none; }
+  #draw-page .draw-scope { display: flex; justify-content: flex-end; }
+  #draw-page #open-settings { min-height: 44px; margin: 0; padding: 0 4px; }
+  #draw-page .mobile-only { display: inline-flex; justify-content: center; min-height: 48px; }
+  .slot-machine:has(#draw:disabled) #draw-start { opacity: .5; pointer-events: none; }
+}
