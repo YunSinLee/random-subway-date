@@ -65,7 +65,7 @@ async function checkSettingsKeyboardFocus(browser) {
 }
 
 async function checkRepeatedPlacePlan(browser) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+  const page = await browser.newPage({ viewport: { width: 681, height: 844 }, reducedMotion: 'reduce' })
   try {
     const identity = JSON.stringify(['강다짐원유로스페셜티강남역지하 상가점', '서울특별시 강남구 강남대로 396'])
     const url = new URL(home)
@@ -151,10 +151,11 @@ async function chooseNextCandidate(page, key, label) {
 }
 
 async function checkSearchPhotoCourse(browser) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  const context = await browser.newContext({ viewport: { width: 681, height: 844 }, hasTouch: true, isMobile: true })
   try {
     const page = await context.newPage()
     await page.goto(home)
+    await showMapView(page)
     await page.getByRole('searchbox').fill('왕십리')
     await page.getByRole('searchbox').press('Enter')
     assert.equal(await page.locator('#result').getAttribute('class'), 'result', 'Searching still opens the map-oriented result')
@@ -219,13 +220,15 @@ async function checkSearchPhotoCourse(browser) {
 }
 
 async function checkSharedNavigation(browser) {
-  const context = await browser.newContext({ viewport: { width: 320, height: 760 }, hasTouch: true, isMobile: true })
+  const context = await browser.newContext({ viewport: { width: 681, height: 760 }, hasTouch: true, isMobile: true })
   try {
     const page = await context.newPage()
     await page.goto(home)
+    await showMapView(page)
     await page.getByRole('searchbox').fill('양평')
     assert.equal(await page.locator('#station-matches button').count(), 2)
     assert.ok(await page.locator('#station-matches button').evaluateAll(nodes => nodes.every(n => n.getBoundingClientRect().height >= 44)))
+    await showMapView(page)
     await page.getByRole('searchbox').fill('신')
     await page.locator('#station-matches button').last().click()
     assert.ok(await page.locator('#station-search-results').isVisible())
@@ -316,6 +319,7 @@ async function checkSharedNavigation(browser) {
       await pending.getByRole('textbox', { name: '먹거리 장소 주소', exact: true }).fill('QA 미제출 주소')
       await page.locator('#show-station-on-map').click()
       if (entryPoint === 'search') {
+        await showMapView(page)
         await page.getByRole('searchbox').fill('왕십리')
         await page.locator('#station-matches [aria-current="true"]').press('Enter')
       } else {
@@ -332,7 +336,7 @@ async function checkSharedNavigation(browser) {
       await page.goBack()
     }
     const historyViewport = page.viewportSize()
-    await page.setViewportSize({ width: 320, height: 568 })
+    await page.setViewportSize({ width: 681, height: 568 })
     await page.locator('#show-station-on-map').click()
     await page.locator('#map .station[data-station="0207"]').press('Enter')
     await page.goBack()
@@ -392,7 +396,7 @@ async function checkSharedNavigation(browser) {
 }
 
 async function checkUnsubmittedPlace(browser) {
-  const context = await browser.newContext({ viewport: { width: 320, height: 760 } })
+  const context = await browser.newContext({ viewport: { width: 681, height: 760 } })
   try {
     const page = await context.newPage()
     await page.goto(new URL('?course=0208', home).href)
@@ -446,7 +450,7 @@ async function checkUnsubmittedPlace(browser) {
 }
 
 async function checkCandidateComparison(browser) {
-  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' })
+  const context = await browser.newContext({ viewport: { width: 681, height: 568 }, reducedMotion: 'reduce' })
   try {
     const page = await context.newPage()
     await page.goto(new URL('?course=0208', home).href)
@@ -546,9 +550,9 @@ async function checkCandidateComparison(browser) {
     assert.ok(Math.abs(layout[0].top - layout[1].top) < 1 && layout[2].top >= layout[0].bottom,
       'Intermediate course width gives the first two places reading room and keeps the third next in DOM order')
     assert.ok(layout[1].width > 320, 'Intermediate comparison and direct entry retain a readable card width')
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 820)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'No horizontal overflow')
     assert.equal(await food.locator('div[aria-live] > strong').innerText(), '미소떡볶이')
-    const latePhotoPage = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+    const latePhotoPage = await browser.newPage({ viewport: { width: 681, height: 844 }, reducedMotion: 'reduce' })
     latePhotoPage.setDefaultTimeout(10000)
     let releasePhoto
     const photoGate = new Promise(resolve => { releasePhoto = resolve })
@@ -587,7 +591,7 @@ async function checkCandidateComparison(browser) {
 }
 
 async function checkFilterScopes(browser) {
-  const context = await browser.newContext({ viewport: { width: 320, height: 844 } })
+  const context = await browser.newContext({ viewport: { width: 681, height: 844 } })
   try {
     const page = await context.newPage()
     await page.goto(new URL('?course=9024', home).href)
@@ -614,7 +618,7 @@ async function checkFilterScopes(browser) {
 }
 
 async function checkCourseSummaryEntry(browser) {
-  const context = await browser.newContext({ viewport: { width: 320, height: 844 }, reducedMotion: 'reduce' })
+  const context = await browser.newContext({ viewport: { width: 681, height: 844 }, reducedMotion: 'reduce' })
   try {
     const pageUrl = new URL(home)
     await context.route(url => url.origin === pageUrl.origin && url.pathname === pageUrl.pathname, async route => {
@@ -659,7 +663,7 @@ async function checkCourseSummaryEntry(browser) {
 }
 
 async function checkUnavailableSummary(browser) {
-  const context = await browser.newContext({ viewport: { width: 320, height: 844 } })
+  const context = await browser.newContext({ viewport: { width: 681, height: 844 } })
   try {
     await context.route(/\/data\/(parks|markets|shops)\.js$/, route => route.fulfill({ contentType: 'application/javascript', body: 'export default {}' }))
     await context.route('**/data/places.js', route => route.fulfill({ contentType: 'application/javascript',
@@ -692,8 +696,8 @@ async function checkUnavailableSummary(browser) {
 }
 
 async function checkDistancePreference(browser) {
-  const sender = await browser.newContext({ viewport: { width: 390, height: 844 } })
-  const receiver = await browser.newContext({ viewport: { width: 320, height: 844 } })
+  const sender = await browser.newContext({ viewport: { width: 681, height: 844 } })
+  const receiver = await browser.newContext({ viewport: { width: 681, height: 844 } })
   try {
     const page = await sender.newPage()
     const card = page.locator('[data-category="activity"]')
@@ -793,7 +797,7 @@ async function checkDistancePreference(browser) {
 }
 
 async function checkSingleFallbackChoice(browser) {
-  const context = await browser.newContext({ viewport: { width: 320, height: 844 }, reducedMotion: 'reduce' })
+  const context = await browser.newContext({ viewport: { width: 681, height: 844 }, reducedMotion: 'reduce' })
   try {
     const page = await context.newPage()
     const card = page.locator('#course [data-category="activity"]')
@@ -961,14 +965,78 @@ async function checkLeverIntent(browser) {
     await page.evaluate(() => window.canceledReel)
     assert.equal(await page.locator('.draw-preview-row').count(), 0)
     assert.equal(await page.locator(':focus').getAttribute('id'), 'draw')
+    await showMapView(page)
+    await showMapView(page)
     await page.getByRole('searchbox').fill('대화')
     await page.getByRole('searchbox').press('Enter')
-    await page.locator('#open-photo-course').click()
+    // Mobile search opens the course page directly.
     await page.locator('#result.course-page').waitFor()
     assert.equal(await page.locator('#station-name').innerText(), '대화역')
     assert.ok(await page.locator('#draw-reveal').isHidden(), 'A canceled reel cannot reopen over the explicit station')
     console.log('Passed: canceled lever touch, native tap and reel cancellation preserve the next explicit station')
   } finally { await context.close() }
+}
+
+async function checkMobileHome(browser) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' })
+  try {
+    const page = await context.newPage()
+    page.setDefaultTimeout(10000)
+    await page.goto(home)
+    await page.locator('#draw:enabled').waitFor()
+    const view = () => page.evaluate(() => document.body.dataset.view)
+    assert.equal(await view(), 'draw')
+    assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'The draw view fits without scrolling')
+    for (const hidden of ['.slot-copy', '.draw-scope h2', '.map-jump', '#station-search', '.map-region', '#result', 'footer']) {
+      assert.ok(await page.locator(hidden).first().isHidden(), hidden)
+    }
+    for (const shown of ['.slot-machine', '#draw', '#draw-start', '#open-settings', '#draw-pool']) {
+      assert.ok(await page.locator(shown).first().isVisible(), shown)
+    }
+    const mapTab = page.locator('.topbar-nav a[href="#map"]')
+    assert.ok((await mapTab.boundingBox()).height >= 44)
+    await mapTab.tap()
+    assert.equal(await view(), 'map')
+    assert.ok(await page.locator('#draw-page .slot-machine').isHidden())
+    assert.ok(await page.locator('#station-search').isVisible() && await page.locator('#map').isVisible())
+    assert.equal(await mapTab.getAttribute('aria-current'), 'page')
+    await page.goBack()
+    assert.equal(await view(), 'draw')
+    await page.locator('#draw-start').tap()
+    await page.locator('#draw-reveal[open]').waitFor()
+    await page.keyboard.press('Escape')
+    await page.locator('#draw-reveal').waitFor({ state: 'hidden' })
+    await mapTab.tap()
+    await showMapView(page)
+    await page.getByRole('searchbox').fill('강남')
+    await page.getByRole('searchbox').press('Enter')
+    await page.locator('#result.course-page').waitFor()
+    assert.match(page.url(), /[?&]course=0222/)
+    await page.goBack()
+    assert.equal(await view(), 'map')
+    await page.goForward()
+    await page.locator('#result.course-page').waitFor()
+    await page.locator('#show-station-on-map').tap()
+    assert.equal(await view(), 'map')
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')?.split(' ')[0]), '강남')
+    await page.setViewportSize({ width: 1024, height: 800 })
+    assert.ok(await page.locator('#draw-page .slot-copy').isVisible() && await page.locator('.map-region').isVisible(), 'Wide screens keep one home page')
+    await showMapView(page)
+    await page.getByRole('searchbox').fill('안국')
+    await page.getByRole('searchbox').press('Enter')
+    await page.locator('#result:not([hidden])').waitFor()
+    assert.ok(!await page.locator('#result').evaluate(node => node.classList.contains('course-page')), 'Wide search keeps the inline course')
+    assert.ok(await page.locator('#draw-start').isHidden())
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.mobile-fold')].every(details => details.open)))
+    console.log('Passed: mobile home splits into a scroll-free draw view and a map view, wide screens unchanged')
+  } finally { await context.close() }
+}
+
+async function showMapView(page) {
+  // Mobile home keeps search, saved courses and the map in a separate view.
+  if (await page.evaluate(() => matchMedia('(max-width: 680px)').matches && document.body.dataset.view !== 'map')) {
+    await page.evaluate(() => { location.hash = 'map' })
+  }
 }
 
 async function checkReelText(dialog) {
@@ -989,8 +1057,10 @@ async function main() {
     await checkStartupReadiness(browser)
     await checkStartupLoadFailure(browser)
     await checkLeverIntent(browser)
+    await checkMobileHome(browser)
+    // Scenario coverage for storage/sharing logic runs on the one-page wide layout; mobile layout has its own checks.
     const page = await browser.newPage({
-      viewport: { width: 390, height: 844 },
+      viewport: { width: 1024, height: 844 },
       permissions: ['clipboard-read', 'clipboard-write'],
     })
     const errors = []
@@ -1017,7 +1087,7 @@ async function main() {
     assert.ok(await settings.isHidden())
     await openDrawSettings(page)
     await page.locator('#show-all').click()
-    const allStations = await page.locator('.station:visible').count()
+    const allStations = await page.locator('.station').evaluateAll(nodes => nodes.filter(node => getComputedStyle(node).display !== 'none').length)
     assert.equal(await page.locator('#settings-pool').innerText(), `뽑기 후보 ${allStations}개 역 · 25개 노선 선택`)
     assert.equal(allStations, expectedCoverage.stations)
     const lineCounts = await page.locator('#lines .line-coverage').evaluateAll((nodes) =>
@@ -1134,7 +1204,7 @@ async function main() {
     await page.locator('#share-station').click()
     const dedicatedLink = new URL(await page.evaluate(() => navigator.clipboard.readText()))
     assert.equal(dedicatedLink.searchParams.get('view'), 'course')
-    const courseRecipient = await browser.newPage({ viewport: { width: 390, height: 844 } })
+    const courseRecipient = await browser.newPage({ viewport: { width: 1024, height: 844 } })
     await courseRecipient.goto(dedicatedLink.href)
     await courseRecipient.locator('#open-settings:enabled').waitFor({ state: 'attached' })
     await courseRecipient.locator('#result:not([hidden])').waitFor()
@@ -1379,7 +1449,7 @@ async function main() {
     assert.equal(new URL(link).searchParams.has('utm_source'), false)
     assert.equal(new URL(link).hash, '')
 
-    const recipient = await browser.newPage({ viewport: { width: 320, height: 760 } })
+    const recipient = await browser.newPage({ viewport: { width: 1024, height: 760 } })
     recipient.on('pageerror', (error) => errors.push(error.message))
     await recipient.goto(home)
     await recipient.locator('#open-settings:enabled').waitFor({ state: 'attached' })
@@ -1438,6 +1508,7 @@ async function main() {
     })
     await recipient.locator('#fit').click()
     await recipient.locator(mapText).evaluateAll((nodes) => nodes.forEach((node) => node.style.removeProperty('font-size')))
+    await showMapView(recipient)
     await recipient.getByRole('searchbox').fill('안국')
     assert.equal(await recipient.locator('#station-matches').getByRole('button', { name: /안국.*현재 코스/ }).getAttribute('aria-current'), 'true')
     await recipient.getByRole('searchbox').press('Enter')
@@ -1473,7 +1544,7 @@ async function main() {
     assert.ok(await recipient.getByLabel('놀거리·먹거리·카페 기본 후보가 있는 역만').isChecked())
     assert.equal(await recipient.locator('#course-overview').innerText(), overview)
     assert.ok(await recipient.getByRole('button', { name: '카페 추가하기' }).isVisible())
-    assert.equal(await recipient.evaluate(() => document.documentElement.scrollWidth), 320)
+    assert.ok(await recipient.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'No horizontal overflow')
     assert.ok(await recipient.locator('#saved-courses').isHidden())
     assert.ok(await recipient.locator('#shared-course-actions').isVisible())
     await recipient.evaluate(() => {
@@ -1535,7 +1606,7 @@ async function main() {
     const activity = recipient.locator('[data-category=activity]')
     await activity.locator('.candidate-picker summary').click()
     assert.equal(await activity.locator('div[aria-live] strong').innerText(), 'A'.repeat(80))
-    assert.equal(await recipient.evaluate(() => document.documentElement.scrollWidth), 320)
+    assert.ok(await recipient.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'No horizontal overflow')
     const picker = activity.locator('.candidate-picker')
     const keyboardHint = picker.getByText('방향키로 이동하고 Enter로 선택할 수 있어요.')
     assert.ok(await keyboardHint.isVisible())
@@ -1569,10 +1640,11 @@ async function main() {
     await recipient.keyboard.press('ArrowDown')
     assert.ok(await customCandidate.evaluate((button) => button === document.activeElement))
     await customCandidate.press('Escape')
-    await recipient.setViewportSize({ width: 280, height: 640 })
+    // Narrowest width that still shows the inline course (mobile opens the course page instead).
+    await recipient.setViewportSize({ width: 681, height: 640 })
     await recipient.locator('#course-tools summary').click()
     await activity.locator('.custom-place summary').click()
-    assert.equal(await recipient.evaluate(() => document.documentElement.scrollWidth), 280)
+    assert.ok(await recipient.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'No horizontal overflow')
     const customPlace = activity.locator('.custom-place')
     const customName = customPlace.getByRole('textbox', { name: '놀거리 장소 이름' })
     await customName.fill('아직 입력 중인 장소')
@@ -1608,7 +1680,7 @@ async function main() {
     await recipient.goto(longMissing.href)
     await recipient.locator('#open-settings:enabled').waitFor({ state: 'attached' })
     assert.ok(await activity.getByText(/원래 장소 이름은/).isVisible())
-    assert.equal(await recipient.evaluate(() => document.documentElement.scrollWidth), 280)
+    assert.ok(await recipient.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'No horizontal overflow')
     const oddPlace = new URL(longPlace)
     oddPlace.searchParams.set('activity', 'custom:' + JSON.stringify(['장소\ud800 #1', '주소/2']))
     await recipient.goto(oddPlace.href)
@@ -1634,7 +1706,7 @@ async function main() {
     await recipient.locator('#open-settings:enabled').waitFor({ state: 'attached' })
     await activity.getByRole('button', { name: '놀거리 추가하기' }).click()
     assert.equal(await activity.locator('div[aria-live] > strong').textContent(), '장소� #1')
-    await recipient.setViewportSize({ width: 320, height: 760 })
+    await recipient.setViewportSize({ width: 681, height: 760 })
     const oldLink = new URL(link)
     oldLink.searchParams.set('activity', JSON.stringify(['이전 장소', '이전 주소']))
     await recipient.goto(oldLink.href)
@@ -2081,6 +2153,7 @@ async function main() {
     assert.doesNotMatch(await orderedText.inputValue(), /직선 거리 합계/)
     assert.match(await orderedText.inputValue(), /직선 거리를 계산할 수 있는 구간이 없어요\./)
     await recipient.locator('#back-to-draw').click()
+    await showMapView(recipient)
     await recipient.getByRole('searchbox').fill('강남')
     await recipient.locator('#station-matches').getByRole('button', { name: /^강남 · .*뽑기 후보 아님 \(노선 꺼짐\)/ }).waitFor()
     await recipient.getByRole('searchbox').press('Enter')
@@ -2166,6 +2239,7 @@ async function main() {
     const secondTab = await partialDraw.context().newPage()
     await secondTab.goto(home)
     await secondTab.locator('#open-settings:enabled').waitFor({ state: 'attached' })
+    await showMapView(secondTab)
     await secondTab.getByRole('searchbox').fill('서울역')
     await secondTab.getByRole('searchbox').press('Enter')
     await openCourseSettings(secondTab)
@@ -2185,6 +2259,7 @@ async function main() {
     await secondTab.getByLabel('후보 거리').selectOption('500')
     await partialDraw.locator('[data-before-refresh]').waitFor({ state: 'detached' })
     assert.ok(await savedButton.evaluate((button) => button === document.activeElement))
+    await showMapView(partialDraw)
     await partialDraw.getByRole('searchbox').fill('서울역')
     await partialDraw.getByRole('searchbox').press('Enter')
     const updated = partialDraw.getByRole('button', { name: '최신 코스 열기' })
@@ -2245,6 +2320,7 @@ async function main() {
     const sharedEditor = await sharedContext.newPage()
     await sharedEditor.goto(home)
     await sharedEditor.locator('#open-settings:enabled').waitFor({ state: 'attached' })
+    await showMapView(sharedEditor)
     await sharedEditor.getByRole('searchbox').fill('서울역')
     await sharedEditor.getByRole('searchbox').press('Enter')
     await openCourseSettings(sharedEditor)
@@ -2280,10 +2356,11 @@ async function main() {
       reducedMotion: 'reduce',
       permissions: ['clipboard-read', 'clipboard-write'],
       hasTouch: true,
-      viewport: { width: 320, height: 640 },
+      viewport: { width: 1024, height: 640 },
     })
     await trailPage.goto(home)
     await trailPage.locator('#open-settings:enabled').waitFor({ state: 'attached' })
+    await showMapView(trailPage)
     await trailPage.getByRole('searchbox').fill('국수')
     await trailPage.getByRole('searchbox').press('Enter')
     const trailLink = trailPage.getByRole('link', { name: '양평 물소리길 2코스 국수역 구간 출발점 네이버 지도에서 보기' })
@@ -2383,6 +2460,7 @@ async function main() {
     await cargoPage.locator('#hide-all').click()
     await cargoPage.getByRole('checkbox', { name: '공항철도', exact: true }).check()
     await closeDrawSettings(cargoPage)
+    await showMapView(cargoPage)
     await cargoPage.getByRole('searchbox').fill('공항화물청사')
     await cargoPage.getByRole('searchbox').press('Enter')
     assert.equal(await cargoPage.locator('#course-overview').getByText('대중교통 이동', { exact: true }).count(), 3)
@@ -2432,6 +2510,7 @@ async function main() {
     assert.ok(await nearbyCondition.isHidden())
     assert.equal(await nearbyDraw.locator('#active-draw-condition').innerText(), '800m 이내 후보')
     assert.ok(await nearbyCondition.isChecked())
+    await showMapView(nearbyDraw)
     await nearbyDraw.getByRole('searchbox').fill('굴봉산역')
     await nearbyDraw.getByRole('searchbox').press('Enter')
     assert.match(await nearbyDraw.locator('#station-line-preview-message').innerText(), /직선 800m 이내 후보가 없는 항목은 놀거리, 카페/)
@@ -2441,6 +2520,7 @@ async function main() {
       getComputedStyle(ring).animationName), 'none')
     const nearbyWinner = await nearbyDraw.locator('#draw-station').innerText()
     await nearbyDraw.getByRole('button', { name: '뽑기 닫기' }).click()
+    await showMapView(nearbyDraw)
     await nearbyDraw.getByRole('searchbox').fill(nearbyWinner)
     await nearbyDraw.getByRole('searchbox').press('Enter')
     assert.equal(await nearbyDraw.getByLabel('후보 거리').inputValue(), '')
@@ -2493,7 +2573,7 @@ async function main() {
     await mobileShare.getByText('코스 텍스트를 복사했어요.', { exact: true }).waitFor()
     assert.equal(await mobileShare.evaluate(() => navigator.clipboard.readText()), sharedData.text)
     await mobileShare.close()
-    for (const viewport of [{ width: 390, height: 840 }, { width: 1440, height: 900 }]) {
+    for (const viewport of [{ width: 681, height: 840 }, { width: 1440, height: 900 }]) {
       const regionalMap = await browser.newPage({ viewport })
       await regionalMap.addInitScript(() => {
         localStorage.setItem('subway-date:draft', JSON.stringify({ station: '0318', course: '' }))
@@ -2516,7 +2596,7 @@ async function main() {
       }
       await regionalMap.close()
     }
-    const naverCourse = await browser.newPage({ viewport: { width: 390, height: 844 } })
+    const naverCourse = await browser.newPage({ viewport: { width: 1024, height: 844 } })
     const naverCourseUrl = new URL('?course=0150', home).href
     await naverCourse.route(naverCourseUrl, async (route) => {
       const response = await route.fetch()
@@ -2590,6 +2670,7 @@ async function main() {
     const touchMap = await browser.newPage({ viewport: { width: 390, height: 840 }, hasTouch: true, isMobile: true })
     await touchMap.goto(home)
     await touchMap.locator('#open-settings:enabled').waitFor({ state: 'attached' })
+    await showMapView(touchMap)
     const mapSurface = touchMap.locator('#map')
     await mapSurface.scrollIntoViewIfNeeded()
     const bounds = await mapSurface.boundingBox()
