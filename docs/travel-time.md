@@ -73,6 +73,7 @@ PORT=18539 node server/dev.cjs
 브라우저는 POST `/api/subway-times`로 `{origin, maxMinutes, candidates, requestedAt}`를 보낸다. 성공 응답은 같은 origin/maxMinutes/requestedAt와 queriedAt/validUntil/provider/basis, **요청한 모든 역에 대해 하나씩** `{stationId, status: 'ok', minutes: 양의 정수}` 또는 `{stationId, status: 'no-route'}`를 제공해야 한다. 누락·중복·0분·오래된 조건·만료·모르는 상태를 거부한다. 실패는 unavailable/limit/scope/mapping/network/invalid로 분리한다. 임의 공급사 메시지나 키를 화면에 출력하지 않는다.
 
 ```sh
+node scripts/check-server.cjs
 node scripts/check-travel.cjs
 NODE_PATH=/tmp/subway-date-browser-check/node_modules node scripts/check-travel-browser.cjs http://127.0.0.1:18539/
 NODE_PATH=/tmp/subway-date-browser-check/node_modules node scripts/check-browser.cjs http://127.0.0.1:18539/
