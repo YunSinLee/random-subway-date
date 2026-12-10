@@ -1,0 +1,9 @@
+{
+  "note": "Manually authored contract examples, not captured live ODsay results. Values are independent test expectations, not real travel estimates.",
+  "boundary": {"result":{"notificationCode":0,"path":[{"pathType":1,"info":{"totalTime":45,"subwayTravelTime":31,"exchangeWalkTime":8}},{"pathType":2,"info":{"totalTime":52,"subwayTravelTime":40,"exchangeWalkTime":4}}]}},
+  "overBoundary": {"result":{"notificationCode":0,"path":[{"pathType":1,"info":{"totalTime":46,"subwayTravelTime":37,"exchangeWalkTime":5}}]}},
+  "noService": {"result":{"notificationCode":2,"path":[]}},
+  "lastTrain": {"result":{"notificationCode":3,"path":[]}},
+  "quota": {"error":{"code":"fixture-quota","message":"synthetic limit"}},
+  "invalid": {"result":{"notificationCode":0,"path":[{"pathType":1,"info":{"totalTime":null,"subwayTravelTime":12,"exchangeWalkTime":1}}]}}
+}

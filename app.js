@@ -7,6 +7,7 @@ import parks from './data/parks.js'
 import markets from './data/markets.js'
 import shops from './data/shops.js'
 import shopSourceMonth from './data/shop-source.js'
+import { createTravelFilter, travelErrors } from './data/travel-filter.js'
 
 const byId = (id) => document.getElementById(id)
 const courseVisitCount = document.createElement('strong')
@@ -89,6 +90,62 @@ const completeStations = new Set([...stations.values()].filter((station) =>
 const drawNearbyMeters = 800
 const nearbyStations = new Set([...completeStations].filter((station) =>
   courseCategories.every(([key]) => hasNearbyCandidate(station, key))))
+
+let travelScope = ''
+const travelLabels = new Map([...stations.values()].map(station => [
+  `${station.name} · ${station.lines.map(id => lines.get(id).name).join(' / ')}`, station.id,
+]))
+for (const label of travelLabels.keys()) {
+  const option = document.createElement('option')
+  option.value = label
+  byId('travel-stations').append(option)
+}
+const travel = createTravelFilter({ changed: () => refreshDrawPool() })
+function travelOrigin() { return travelLabels.get(byId('travel-origin').value) ?? null }
+function travelOn() { return byId('travel-enabled').checked }
+function baseEligibleStations(pool = visible.filter(hasEnabledLine)) {
+  if (byId('nearby-course').checked) return pool.filter(station => nearbyStations.has(station))
+  if (byId('complete-course').checked) return pool.filter(station => completeStations.has(station))
+  return pool
+}
+function travelMessage() {
+  const { status, error, result } = travel.state
+  if (!travelOn()) return ''
+  if (!travelOrigin()) return '출발역을 목록에서 선택해 주세요.'
+  if (status === 'loading') return '이동시간 확인 중이에요. 모든 후보를 확인한 뒤 뽑을 수 있어요.'
+  if (status === 'error') return travelErrors[error]
+  if (status !== 'ready') return '조건을 정한 뒤 이동시간을 조회해 주세요. 아직 후보를 확인하지 않았어요.'
+  const routes = [...result.routes.values()]
+  const matching = routes.filter(route => route.status === 'ok' && route.minutes <= result.maxMinutes).length
+  const noRoute = routes.filter(route => route.status === 'no-route').length
+  return `${matching}개 역이 ${result.maxMinutes}분 이내예요. 경로 없음 ${noRoute}곳 · ${formatTravelTime(result.queriedAt)} 조회 · ${result.provider} · ${result.basis}`
+}
+function formatTravelTime(value) {
+  return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value)) + ' (한국시간)'
+}
+function syncTravelScope() {
+  const key = JSON.stringify([travelOn(), travelOrigin(), byId('travel-limit').value, baseEligibleStations().map(s => s.id)])
+  const changed = key !== travelScope
+  if (changed) {
+    travelScope = key
+    recentDraws.length = 0
+    drawnStations.clear()
+    travel.reset(null, true)
+  }
+  // A changed condition or expired result cannot confirm an old winner.
+  if (reveal.open && (changed || (travelOn() && travel.state.status !== 'ready'))) {
+    clearDrawMotion()
+    drawResult = null
+    drawing = false
+    reveal.close()
+  }
+  byId('travel-fields').hidden = !travelOn()
+  byId('travel-status').hidden = !travelOn()
+  byId('travel-status').textContent = travelMessage()
+  byId('travel-cancel').hidden = travel.state.status !== 'loading'
+  byId('travel-search').disabled = !travelOrigin() || travel.state.status === 'loading' || !baseEligibleStations().length
+  byId('travel-search').textContent = travel.state.status === 'error' || travel.state.status === 'ready' ? '다시 조회' : '이동시간 조회'
+}
 
 function svg(tag, attributes = {}) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag)
@@ -294,6 +351,7 @@ function hasEnabledLine(station) {
 
 function drawExclusionReason(station) {
   if (!hasEnabledLine(station)) return '노선 꺼짐'
+  if (travelOn() && !eligibleStations([station]).length) return '이동시간 미확인 또는 시간 조건 밖'
   return byId('nearby-course').checked ? '800m 후보 조건' : '장소 후보 조건'
 }
 
@@ -332,20 +390,26 @@ function refreshFilters() {
 }
 
 function eligibleStations(pool = visible.filter(hasEnabledLine)) {
-  if (byId('nearby-course').checked) return pool.filter((station) => nearbyStations.has(station))
-  if (!byId('complete-course').checked) return pool
-  return pool.filter((station) => completeStations.has(station))
+  const base = baseEligibleStations(pool)
+  if (!travelOn()) return base
+  const { status, result } = travel.state
+  if (status !== 'ready' || Date.parse(result.validUntil) <= Date.now()) return []
+  return base.filter(station => {
+    const route = result.routes.get(station.id)
+    return route?.status === 'ok' && route.minutes <= Number(byId('travel-limit').value)
+  })
 }
 
 function refreshDrawPool() {
+  syncTravelScope()
   const enabledStations = visible.filter(hasEnabledLine)
   const pool = eligibleStations(enabledStations)
   const nearbyOnly = byId('nearby-course').checked
   const placeConditionId = nearbyOnly ? 'nearby-course' : 'complete-course'
   const hasPlaceCondition = byId(placeConditionId).checked
   const activeCondition = byId('active-draw-condition')
-  activeCondition.hidden = !hasPlaceCondition
-  activeCondition.textContent = nearbyOnly ? '800m 이내 후보' : '세 분류 후보 있음'
+  activeCondition.hidden = !hasPlaceCondition && !travelOn()
+  activeCondition.textContent = [hasPlaceCondition ? nearbyOnly ? '800m 이내 후보' : '세 분류 후보 있음' : '', travelOn() ? `지하철 ${byId('travel-limit').value}분 이하` : ''].filter(Boolean).join(' · ')
   byId('lines').classList.toggle('complete-only', hasPlaceCondition)
   const coverageLabel = nearbyOnly
     ? '세 분류 모두 직선 800m 이내 후보가 있는 역'
@@ -365,9 +429,10 @@ function refreshDrawPool() {
   if (byId('scope-summary')) {
     const selectedLines = [...lines.values()].filter((line) => enabled.has(line.id))
     byId('scope-summary').textContent = enabled.size === lines.size ? '전체 노선' : `선택한 노선 ${enabled.size}개`
-    byId('scope-count').textContent = `후보 역 ${count}곳`
-    byId('machine-count').textContent = `${count} STATIONS`
-    byId('topbar-caption').textContent = `${enabled.size}개 노선 · ${count}개 역`
+    const pending = travelOn() && travel.state.status !== 'ready'
+    byId('scope-count').textContent = pending ? '이동시간 후보 미확인' : `후보 역 ${count}곳`
+    byId('machine-count').textContent = pending ? 'CHECK TIME' : `${count} STATIONS`
+    byId('topbar-caption').textContent = pending ? '이동시간 후보 미확인' : `${enabled.size}개 노선 · ${count}개 역`
     const tags = byId('scope-tags')
     tags.replaceChildren(...selectedLines.slice(0, 4).map((line) => {
       const item = document.createElement('li')
@@ -392,7 +457,9 @@ function refreshDrawPool() {
   previewNotice.hidden = !preview && !excludedByPlaces
   byId('station-line-preview-message').textContent = preview
     ? `${preview.name}은 지도에 미리 표시돼요. 뽑기에 넣으려면 노선 선택에서 켜 주세요.`
-    : excludedByPlaces ? `${nearbyOnly ? '직선 800m 이내' : '기본'} 후보가 없는 항목은 ${missingCategories.join(', ')}예요. 세 가지 장소 후보가 모두 있는 역만 뽑고 있어요.` : ''
+    : excludedByPlaces ? travelOn() && !eligibleStations([selected]).length
+      ? '이 역은 현재 시간 조건에서 뽑기 후보가 아니에요. 조회 상태나 시간 조건을 확인해 주세요.'
+      : `${nearbyOnly ? '직선 800m 이내' : '기본'} 후보가 없는 항목은 ${missingCategories.join(', ')}예요. 세 가지 장소 후보가 모두 있는 역만 뽑고 있어요.` : ''
   const openPreviewSettings = byId('open-preview-line')
   openPreviewSettings.textContent = preview ? '노선 설정으로 이동' : '장소 후보 조건으로 이동'
   let message = '노선을 켜면 역을 뽑을 수 있어요.'
@@ -409,9 +476,13 @@ function refreshDrawPool() {
     message += ' · 환승역은 한 번만 포함'
   }
   const drawPoolNotice = byId('draw-pool')
+  if (travelOn()) message = travel.state.status === 'ready'
+    ? count ? `${count}개 역 중 1곳 · 지하철 ${byId('travel-limit').value}분 이하 · 역마다 1/${count}`
+      : '시간·노선·장소 조건을 모두 충족하는 역이 없어요. 시간 조건이나 노선·장소 조건을 바꿔 주세요.'
+    : travelMessage()
   if (drawPoolNotice.textContent !== message) drawPoolNotice.textContent = message
   const singleLineName = enabled.size === 1 ? lines.get([...enabled][0]).name : null
-  const settingsMessage = count
+  const settingsMessage = travelOn() ? message : count
     ? `뽑기 후보 ${count}개 역 · ${singleLineName ?? `${enabled.size}개 노선`} 선택`
     : enabled.size ? `${singleLineName ? singleLineName + ' · ' : ''}조건에 맞는 역이 없어요. 장소 후보 조건을 끄거나 다른 노선을 켜보세요.`
       : '선택한 노선이 없어요. 뽑을 노선을 하나 이상 켜주세요.'
@@ -426,7 +497,7 @@ function refreshDrawPool() {
     const marker = markers.get(station.id).marker
     const eligible = eligibleSet.has(station)
     const lineEnabled = hasEnabledLine(station)
-    marker.classList.toggle('excluded-by-place', hasPlaceCondition && !eligible && lineEnabled)
+    marker.classList.toggle('excluded-by-place', (hasPlaceCondition || travelOn()) && !eligible && lineEnabled)
     if (eligible) marker.removeAttribute('aria-description')
     else {
       const description = `뽑기 후보 아님 (${drawExclusionReason(station)})` + (lineEnabled ? '' : ' · 점선 미리보기')
@@ -452,7 +523,7 @@ function refreshDrawPool() {
   byId('draw').disabled = drawing || !count
   byId('draw-from-course').disabled = drawing || !count || onlyCurrent
   byId('open-draw-filters').dataset.target = enabled.size && (!count || (onlyCurrent && canRelaxPlaceCondition))
-    ? placeConditionId
+    ? travelOn() ? 'travel-enabled' : placeConditionId
     : 'line-filter-title'
 }
 
@@ -469,6 +540,10 @@ function restoreDrawPreferences() {
     }
     byId('complete-course').checked = preferences.completeCourse === true
     byId('nearby-course').checked = preferences.nearbyCourse === true
+    byId('travel-enabled').checked = preferences.travel?.enabled === true
+    const originLabel = [...travelLabels].find(([, id]) => id === preferences.travel?.origin)?.[0]
+    byId('travel-origin').value = originLabel ?? ''
+    byId('travel-limit').value = [30, 45, 60].includes(preferences.travel?.maxMinutes) ? String(preferences.travel.maxMinutes) : '45'
   } catch {
     // Use the default filters if browser storage is unavailable.
   }
@@ -480,6 +555,7 @@ function saveDrawPreferences() {
       lines: [...enabled],
       completeCourse: byId('complete-course').checked,
       nearbyCourse: byId('nearby-course').checked,
+      travel: { enabled: travelOn(), origin: travelOrigin(), maxMinutes: Number(byId('travel-limit').value) },
     }))
   } catch {
     // The current filters still work without storage.
@@ -2755,6 +2831,12 @@ function showWinner(fromHistory = false) {
   byId('draw-status').children[0].textContent = fromHistory ? '이전에 뽑은 역은' : '오늘 내릴 역은'
   byId('draw-status').children[1].textContent = stationDisplayName(drawResult) + '!'
   byId('draw-lead').textContent = '이 역에서 둘만의 데이트를 시작해 보세요.'
+  const route = travelOn() && travel.state.result?.routes.get(drawResult.id)
+  const travelResult = byId('draw-travel')
+  travelResult.hidden = !route || route.status !== 'ok'
+  travelResult.textContent = route?.status === 'ok'
+    ? `${stations.get(travelOrigin()).name}에서 예상 ${route.minutes}분 · ${formatTravelTime(travel.state.result.queriedAt)} 조회 · ${travel.state.result.provider} · ${travel.state.result.basis} · 실시간 지연 미반영, 역→장소 도보 제외`
+    : ''
   byId('draw-caption').textContent = '사진과 거리를 비교해 둘이 갈 곳을 골라요.'
   reveal.classList.add('landed')
   byId('open-draw-result').disabled = false
@@ -2863,6 +2945,7 @@ function drawStation(previousWinner = null, trigger = null) {
   byId('draw-station').setAttribute('aria-hidden', 'true')
   byId('draw-line').setAttribute('aria-hidden', 'true')
   byId('draw-coverage').hidden = true
+  byId('draw-travel').hidden = true
   byId('draw-places').hidden = true
   const mapSearch = byId('draw-map-search')
   mapSearch.hidden = true
@@ -2961,7 +3044,7 @@ function finishDraw() {
 
 
 byId('skip-draw').addEventListener('click', revealResult)
-byId('open-draw-result').addEventListener('click', () => reveal.close('course'))
+byId('open-draw-result').addEventListener('click', () => reveal.close(eligibleStations().includes(drawResult) ? 'course' : ''))
 byId('dismiss-draw').addEventListener('click', () => reveal.close())
 reveal.addEventListener('close', finishDraw)
 
@@ -3274,6 +3357,25 @@ for (const id of ['open-settings', 'course-open-settings']) {
     drawSettings.showModal()
   })
 }
+
+for (const [id, event] of [['travel-enabled', 'change'], ['travel-origin', 'input'], ['travel-limit', 'change']]) {
+  byId(id).addEventListener(event, () => {
+    refreshDrawPool()
+    saveDrawPreferences()
+  })
+}
+byId('travel-search').addEventListener('click', () => {
+  if (!travelOn() || !travelOrigin() || travel.state.status === 'loading') return
+  travel.load({ origin: travelOrigin(), maxMinutes: Number(byId('travel-limit').value),
+    candidates: baseEligibleStations().map(station => station.id), requestedAt: new Date().toISOString() })
+})
+byId('travel-cancel').addEventListener('click', () => travel.reset('cancelled'))
+byId('travel-clear').addEventListener('click', () => {
+  byId('travel-enabled').checked = false
+  refreshDrawPool()
+  saveDrawPreferences()
+  byId('travel-enabled').focus()
+})
 
 byId('show-all').addEventListener('click', () => setAll(true))
 byId('hide-all').addEventListener('click', () => setAll(false))
